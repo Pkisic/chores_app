@@ -30,8 +30,13 @@ class ScheduleRepository {
     await _scheduleCol(householdId).doc(schedule.id).update(schedule.toJson());
   }
 
-  Future<void> deleteSchedule(
-      String householdId, String scheduleId) async {
-    await _scheduleCol(householdId).doc(scheduleId).delete();
+  Future<void> deleteSchedule(String householdId, String scheduleId,
+      {WriteBatch? batch}) async {
+    final doc = _scheduleCol(householdId).doc(scheduleId);
+    if (batch != null) {
+      batch.delete(doc);
+    } else {
+      await doc.delete();
+    }
   }
 }

@@ -65,16 +65,38 @@ class TimerController {
     final hid = _householdId;
     final me = _memberId;
     final logs = _ref.read(timeLogRepoProvider);
-    final mine = await _myRunningOn(slot);
+    // Everyone's running session on this item, not just mine: done cards have
+    // no stop button, so a leftover session would run invisibly.
+    final running =
+        (await logs.getItemLogs(hid, slot.itemId)).where((l) => l.isRunning);
 
     final now = _now();
     final batch = _ref.read(firestoreProvider).batch();
-    for (final log in mine) {
+    for (final log in running) {
       await logs.closeSession(hid, log, now, batch: batch);
     }
     await _ref
         .read(weekItemRepoProvider)
         .markDone(hid, slot, me, now, batch: batch);
+    await batch.commit();
+  }
+
+  // ── Delete a schedule entry (logged time is kept) ──────────
+  // Closes every running session on it so no timer is orphaned.
+  Future<void> deleteSchedule(String scheduleId) async {
+    final hid = _householdId;
+    final logs = _ref.read(timeLogRepoProvider);
+    final running =
+        (await logs.getScheduleLogs(hid, scheduleId)).where((l) => l.isRunning);
+
+    final now = _now();
+    final batch = _ref.read(firestoreProvider).batch();
+    for (final log in running) {
+      await logs.closeSession(hid, log, now, batch: batch);
+    }
+    await _ref
+        .read(scheduleRepoProvider)
+        .deleteSchedule(hid, scheduleId, batch: batch);
     await batch.commit();
   }
 
