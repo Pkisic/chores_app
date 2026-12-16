@@ -1,11 +1,11 @@
 {
-    "name": "chores",
-    "short_name": "chores",
+    "name": "Chores",
+    "short_name": "Chores",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F0F1A",
+    "theme_color": "#0F0F1A",
+    "description": "Shared chores for your household.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
