@@ -111,6 +111,34 @@ void main() {
     expect(all.single.status, ExpenseStatus.skipped);
   });
 
+  test('makeRecurring turns a one-off into this month of a monthly bill',
+      () async {
+    final paid = Expense(
+      id: 'e1',
+      monthId: '2026-12',
+      title: 'Internet',
+      amountCents: 3200,
+      status: ExpenseStatus.paid,
+      dueDate: Timestamp.fromDate(DateTime(2026, 12, 20)),
+      paidDate: Timestamp.fromDate(DateTime(2026, 12, 18)),
+      note: 'router fee',
+    );
+    await repo.addOneOff(hid, paid);
+    await repo.makeRecurring(hid, paid);
+
+    final tpl = (await repo.streamTemplates(hid).first).single;
+    expect(tpl.title, 'Internet');
+    expect(tpl.estimateCents, 3200);
+    expect(tpl.dueDay, 20);
+    expect(tpl.startMonth, '2026-12');
+    final e = (await repo.streamExpenses(hid).first).single;
+    expect(e.id, tpl.instanceId('2026-12'));
+    expect(e.templateId, tpl.id);
+    expect(e.status, ExpenseStatus.paid);
+    expect(e.paidDate, paid.paidDate);
+    expect(e.note, 'router fee');
+  });
+
   test('batch option defers the write', () async {
     final batch = db.batch();
     await repo.markPaid(hid, instance,

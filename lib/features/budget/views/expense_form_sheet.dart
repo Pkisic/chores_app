@@ -96,7 +96,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
     final due = DateTime(_dueDate.year, _dueDate.month, _dueDate.day);
 
     final Future<void> write;
-    if (_recurring) {
+    if (_recurring && e == null) {
       write = repo.addTemplate(
         hid,
         ExpenseTemplate(
@@ -120,7 +120,10 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
         note: note,
         templateId: templateId,
       );
-      if (templateId == null) {
+      if (_recurring) {
+        // An edited one-off that now repeats every month.
+        write = repo.makeRecurring(hid, expense);
+      } else if (templateId == null) {
         write = repo.addOneOff(hid, expense);
       } else if (!future) {
         write = repo.upsertInstance(hid, expense);
@@ -226,7 +229,8 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
                   ),
                   style: const TextStyle(color: AppColors.textPrimary),
                 ),
-              if (!editing)
+              // A monthly bill is stopped from its menu, not here.
+              if (_editing?.templateId == null)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(

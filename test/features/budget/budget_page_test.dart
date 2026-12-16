@@ -152,4 +152,28 @@ void main() {
     final dec = await house.collection('expenses').doc('2026-12_t1').get();
     expect(dec.data()?['amount_cents'], 350000);
   });
+
+  testWidgets('a one-off can be made monthly when edited', (tester) async {
+    await pumpPage(tester);
+
+    await tester.scrollUntilVisible(find.text('Rent'), 200);
+    await tester.tap(find.text('Rent'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Recurring monthly'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+
+    final house = db.collection('households').doc(hid);
+    final tpls = await house.collection('expense_templates').get();
+    final rent = tpls.docs.singleWhere((d) => d.data()['title'] == 'Rent');
+    expect(rent.data()['start_month'], '2026-12');
+    expect((await house.collection('expenses').doc('rent').get()).exists,
+        isFalse);
+    final dec =
+        await house.collection('expenses').doc('2026-12_${rent.id}').get();
+    expect(dec.data()?['status'], 'paid');
+  });
 }
