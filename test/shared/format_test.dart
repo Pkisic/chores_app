@@ -10,4 +10,10 @@ void main() {
     expect(DurationFormat.format(3600 + 5 * 60 + 30), '1h 05m 30s');
     expect(DurationFormat.format(-5), '0s');
   });
+
+  test('money is int cents shown with the household currency', () {
+    expect(formatMoney(1234500, 'RSD'), '12.345,00 RSD');
+    expect(formatMoney(-5050, 'EUR'), '-50,50 EUR');
+    expect(formatMoney(0, 'RSD'), '0,00 RSD');
+  });
 }

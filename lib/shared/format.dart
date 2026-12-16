@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 /// The single duration display format used across the app.
 ///
 /// Durations are stored and passed around in seconds everywhere; this is the
@@ -16,4 +18,15 @@ class DurationFormat {
     if (minutes > 0) return '${minutes}m ${two(seconds)}s';
     return '${seconds}s';
   }
+}
+
+/// Money is stored as int cents; this is the only place it becomes text,
+/// e.g. `12.345,00 RSD`.
+String formatMoney(int cents, String currency) {
+  // Some currencies (RSD) default to 0 decimals; cents always show two.
+  return NumberFormat.currency(
+    locale: 'sr_Latn',
+    name: currency,
+    decimalDigits: 2,
+  ).format(cents / 100);
 }
