@@ -65,6 +65,18 @@ void main() {
     expect(await item(slot()), isNull, reason: 'item docs are lazy');
   });
 
+  test('complete by one member closes the other member\'s running session',
+      () async {
+    await controllerFor('ana').start(slot());
+    advance(60);
+    await controllerFor('bo').complete(slot());
+
+    final all = await logs();
+    expect(all.every((l) => !l.isRunning), isTrue);
+    expect(all.singleWhere((l) => l.personId == 'ana').durationSeconds, 60);
+    expect((await item(slot()))!.isDone, isTrue);
+  });
+
   test('starting the same item twice is a no-op', () async {
     final ana = controllerFor('ana');
     await ana.start(slot());
