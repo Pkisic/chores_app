@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:chores/app/theme.dart';
 import 'package:chores/models/models.dart';
 import 'package:chores/providers/providers.dart';
+import 'package:chores/features/schedule/state/week_providers.dart';
+import 'package:chores/repositories/repositories.dart';
 import 'package:chores/shared/constants.dart';
 import 'package:chores/shared/week.dart';
 import 'package:chores/features/schedule/views/widgets/week_navigator.dart';
@@ -60,6 +62,7 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
     if (hid == null) return;
 
     final repo = ref.read(scheduleRepoProvider);
+    final currentWeek = ref.read(currentWeekIdProvider);
     final schedule = ChoreSchedule(
       id: widget.schedule?.id ?? '',
       choreId: _selectedChoreId!,
@@ -67,14 +70,28 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
       days: _selectedDays.toList()..sort(),
       recurring: _recurring,
       weekId: _recurring ? null : _weekId,
+      fromWeekId: _recurring ? currentWeek : null,
     );
 
-    if (_isEditing) {
+    final messenger = ScaffoldMessenger.of(context);
+    var result = ScheduleEditResult.updatedInPlace;
+    final old = widget.schedule;
+    if (old != null && old.recurring) {
+      result = await repo.editRecurring(hid, old, schedule,
+          currentWeekId: currentWeek,
+          onError: (e) => messenger.showSnackBar(
+              SnackBar(content: Text('Something went wrong: $e'))));
+    } else if (old != null) {
       await repo.updateSchedule(hid, schedule);
     } else {
       await repo.addSchedule(hid, schedule);
     }
 
+    if (result == ScheduleEditResult.fromNextWeek) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text(
+              "Changes apply from next week, this week's progress stays as it is.")));
+    }
     if (mounted) Navigator.pop(context);
   }
 
