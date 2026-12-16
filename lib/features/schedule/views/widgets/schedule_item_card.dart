@@ -93,6 +93,35 @@ class ScheduleItemCard extends ConsumerWidget {
         ),
         child: const Icon(Icons.delete_outline, color: AppColors.error),
       ),
+      confirmDismiss: (_) async =>
+          await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              backgroundColor: AppColors.surface,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16)),
+              title: const Text('Delete schedule?',
+                  style: TextStyle(color: AppColors.textPrimary)),
+              content: Text(
+                'Remove "${view.chore.name}" from every week? '
+                'Its logged time stays in History.',
+                style: const TextStyle(color: AppColors.textSecondary),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Cancel',
+                      style: TextStyle(color: AppColors.textSecondary)),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Delete',
+                      style: TextStyle(color: AppColors.error)),
+                ),
+              ],
+            ),
+          ) ??
+          false,
       onDismissed: (_) => onDelete(),
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
