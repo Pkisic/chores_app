@@ -77,7 +77,7 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
     final write = _isEditing
         ? repo.updateSchedule(hid, schedule)
         : repo.addSchedule(hid, schedule);
-    unawaited(write.catchError((Object e) {
+    unawaited(write.then<void>((_) {}, onError: (Object e) {
       messenger.showSnackBar(SnackBar(content: Text("Couldn't save: $e")));
     }));
     if (mounted) Navigator.pop(context);

@@ -66,7 +66,7 @@ class _ChoreFormSheetState extends ConsumerState<ChoreFormSheet> {
     final write = _isEditing
         ? repo.updateChore(hid, chore)
         : repo.addChore(hid, chore);
-    unawaited(write.catchError((Object e) {
+    unawaited(write.then<void>((_) {}, onError: (Object e) {
       messenger.showSnackBar(SnackBar(content: Text("Couldn't save: $e")));
     }));
     if (mounted) Navigator.pop(context);

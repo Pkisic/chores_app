@@ -32,6 +32,7 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
   // Web defaults to a memory-only cache; persist it so offline taps survive.
+  // shortcut: IndexedDB persistence can fail with several tabs open.
   if (kIsWeb) {
     FirebaseFirestore.instance.settings =
         const Settings(persistenceEnabled: true);
