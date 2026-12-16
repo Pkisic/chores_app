@@ -8,7 +8,7 @@ import 'package:chores/providers/providers.dart';
 import 'package:chores/shared/format.dart';
 
 /// Everyone's last 30 earnings, newest first, in the earner's colour. I can
-/// delete my own Did-it-again entries; item entries only go by reopening.
+/// delete my own extra entries; item entries only go by reopening.
 class PointsHistory extends ConsumerWidget {
   const PointsHistory({super.key});
 

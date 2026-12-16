@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +9,6 @@ import 'package:chores/shared/format.dart';
 import 'package:chores/shared/widgets.dart';
 import 'package:chores/features/chores/views/chore_form_sheet.dart';
 import 'package:chores/features/profile/views/profile_page.dart';
-import 'package:chores/features/schedule/state/timer_controller.dart';
 
 class ChoresPage extends ConsumerWidget {
   const ChoresPage({super.key});
@@ -56,7 +53,7 @@ class ChoresPage extends ConsumerWidget {
                     ),
                   );
                 }
-                return _ChoreGrid(chores: chores);
+                return _ChoreList(chores: chores);
               },
               loading: () => const LoadingIndicator(),
               error: (e, _) => ErrorDisplay(message: e.toString()),
@@ -148,53 +145,32 @@ class _InviteCard extends StatelessWidget {
   }
 }
 
-/// Two columns on phones, more from 700 dp wide.
-class _ChoreGrid extends StatelessWidget {
+class _ChoreList extends StatelessWidget {
   final List<Chore> chores;
-  const _ChoreGrid({required this.chores});
+  const _ChoreList({required this.chores});
 
   @override
   Widget build(BuildContext context) {
     final n = chores.length;
-    return LayoutBuilder(builder: (context, constraints) {
-      final w = constraints.maxWidth;
-      final columns = w < 700 ? 2 : w ~/ 233; // 3 from 700 dp, then wider
-
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
-            child: Text(
-              '$n ${n == 1 ? 'chore' : 'chores'}. '
-              'Tap one to edit, swipe left to delete.',
-              style: const TextStyle(
-                  fontSize: 13, color: AppColors.textSecondary),
-            ),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+          child: Text(
+            '$n ${n == 1 ? 'chore' : 'chores'}. '
+            'Tap one to edit, swipe left to delete.',
+            style: const TextStyle(
+                fontSize: 13, color: AppColors.textSecondary),
           ),
-          for (var i = 0; i < n; i += columns)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              // equal heights per row, whatever the name length
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var j = i; j < i + columns; j++) ...[
-                      if (j > i) const SizedBox(width: 10),
-                      Expanded(
-                        child: j < n
-                            ? _ChoreTile(chore: chores[j])
-                            : const SizedBox.shrink(),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-        ],
-      );
-    });
+        ),
+        for (final c in chores)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _ChoreTile(chore: c),
+          ),
+      ],
+    );
   }
 }
 
@@ -256,87 +232,60 @@ class _ChoreTile extends ConsumerWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => _openChoreForm(context, chore: chore),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 118),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: color.withAlpha(46),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(icon, color: color, size: 22),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: color.withAlpha(46),
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    chore.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    formatPts(chore.points),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.accent,
-                    ),
-                  ),
-                  Text(
-                    'About ${chore.durationEstimate} min',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  if (chore.repeatable && chore.points > 0) ...[
-                    const SizedBox(height: 10),
-                    OutlinedButton(
-                      onPressed: () => _didItAgain(context, ref),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: color,
-                        side: BorderSide(color: color, width: 1.5),
-                        minimumSize: const Size(0, 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12)),
-                        textStyle: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w600),
+                  child: Icon(icon, color: color, size: 22),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        chore.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
                       ),
-                      child: const Text('Did it again'),
-                    ),
-                  ],
-                ],
-              ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'About ${chore.durationEstimate} min',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  formatPts(chore.points),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.accent,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
       ),
     );
-  }
-
-  // Fire-and-forget: offline the server ack never comes.
-  void _didItAgain(BuildContext context, WidgetRef ref) {
-    final messenger = ScaffoldMessenger.of(context);
-    unawaited(ref
-        .read(timerControllerProvider)
-        .didItAgain(chore)
-        .then<void>((_) {}, onError: (Object e) {
-      messenger.showSnackBar(
-          SnackBar(content: Text('Something went wrong: $e')));
-    }));
-    messenger.showSnackBar(SnackBar(
-        content: Text('+${formatPoints(chore.points)}')));
   }
 
   Future<bool?> _confirmDelete(BuildContext context) {

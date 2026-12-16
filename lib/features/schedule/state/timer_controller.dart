@@ -14,7 +14,8 @@ import 'package:chores/providers/providers.dart';
 /// - Any member can edit or delete any closed session; deleting the last
 ///   session of a done item reopens it.
 /// - Completing earns the chore's points in the same batch; reopening
-///   removes them.
+///   removes them. A repeatable chore can be started again when done, and
+///   each later completion earns its points again.
 class TimerController {
   TimerController(this._ref);
 
@@ -72,16 +73,16 @@ class TimerController {
     // no stop button, so a leftover session would run invisibly.
     final running =
         (await logs.getItemLogs(hid, slot.itemId)).where((l) => l.isRunning);
+    final items = _ref.read(weekItemRepoProvider);
+    final wasDone = (await items.getItem(hid, slot.itemId))?.isDone ?? false;
 
     final now = _now();
     final batch = _ref.read(firestoreProvider).batch();
     for (final log in running) {
       await logs.closeSession(hid, log, now, batch: batch);
     }
-    await _ref
-        .read(weekItemRepoProvider)
-        .markDone(hid, slot, me, now, batch: batch);
-    _award(hid, slot, me, now, batch);
+    await items.markDone(hid, slot, me, now, batch: batch);
+    await _earn(hid, slot, me, now, batch, again: wasDone);
     await batch.commit();
   }
 
@@ -122,16 +123,7 @@ class TimerController {
         .read(timeLogRepoProvider)
         .logManual(hid, slot, personId, seconds, now, batch: batch);
     await items.markDone(hid, slot, personId, now, batch: batch);
-    if (!wasDone) {
-      _award(hid, slot, personId, now, batch);
-    } else {
-      // Already earned once: only a repeatable chore earns again.
-      final chore = _earningChore(slot.choreId, personId);
-      if (chore != null && chore.repeatable) {
-        await _ref.read(pointsRepoProvider).addExtra(hid,
-            personId: personId, chore: chore, at: now, batch: batch);
-      }
-    }
+    await _earn(hid, slot, personId, now, batch, again: wasDone);
     await batch.commit();
   }
 
@@ -144,12 +136,6 @@ class TimerController {
         .reopen(hid, slot.itemId, batch: batch);
     _ref.read(pointsRepoProvider).removeItem(hid, slot.itemId, batch: batch);
     await batch.commit();
-  }
-
-  // ── Did it again (repeatable chores, outside the schedule) ──
-  Future<void> didItAgain(Chore chore) {
-    return _ref.read(pointsRepoProvider).addExtra(_householdId,
-        personId: _memberId, chore: chore, at: _now());
   }
 
   // ── Fix a closed session's duration (any member) ───────────
@@ -189,10 +175,19 @@ class TimerController {
     await batch.commit();
   }
 
-  void _award(String hid, ScheduleSlot slot, String personId, DateTime now,
-      WriteBatch batch) {
+  /// The first completion earns the item's points; [again] (already done)
+  /// earns once more, only for a repeatable chore.
+  Future<void> _earn(String hid, ScheduleSlot slot, String personId,
+      DateTime now, WriteBatch batch,
+      {required bool again}) async {
     final chore = _earningChore(slot.choreId, personId);
     if (chore == null) return;
+    if (again) {
+      if (!chore.repeatable) return;
+      await _ref.read(pointsRepoProvider).addExtra(hid,
+          personId: personId, chore: chore, at: now, batch: batch);
+      return;
+    }
     _ref.read(pointsRepoProvider).awardItem(hid,
         itemId: slot.itemId,
         weekId: slot.weekId,

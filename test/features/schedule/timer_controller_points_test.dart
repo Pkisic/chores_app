@@ -81,11 +81,6 @@ void main() {
     return snap.docs.map((d) => PointEntry.fromJson(d.data(), d.id)).toList();
   }
 
-  Future<Chore> chore(String id) async {
-    final doc = await db.doc('households/$hid/chores/$id').get();
-    return Chore.fromJson(doc.data()!, id);
-  }
-
   Future<bool> isDone(ScheduleSlot s) async {
     final doc = await db.doc('households/$hid/week_items/${s.itemId}').get();
     return doc.data()?['status'] == 'done';
@@ -195,20 +190,32 @@ void main() {
     expect(await isDone(s), isFalse);
   });
 
-  test('didItAgain logs an extra for me', () async {
+  test('starting a done repeatable item again earns its points again',
+      () async {
+    final s = slot(choreId: repeatable);
     final ana = await controllerFor('ana');
-    await ana.didItAgain(await chore(repeatable));
+    await ana.start(s);
+    await ana.complete(s);
+    await ana.start(s);
+    await ana.complete(s);
 
-    final e = (await entries()).single;
-    expect(e.personId, 'ana');
-    expect(e.source, PointSource.extra);
-    expect(e.points, 3);
-    expect(e.at, now);
+    final all = await entries();
+    expect(all, hasLength(2));
+    expect(all.where((e) => e.source == PointSource.item), hasLength(1));
+    final extra = all.singleWhere((e) => e.source == PointSource.extra);
+    expect(extra.personId, 'ana');
+    expect(extra.points, 3);
+    // Both runs are sessions, so both show in History.
+    final logs = await db.collection('households/$hid/time_logs').get();
+    expect(logs.docs, hasLength(2));
   });
 
-  test('didItAgain on a 0-point chore writes nothing', () async {
+  test('completing a done non-repeatable item again adds nothing', () async {
+    final s = slot(choreId: once);
     final ana = await controllerFor('ana');
-    await ana.didItAgain(await chore(free));
-    expect(await entries(), isEmpty);
+    await ana.complete(s);
+    await ana.complete(s);
+
+    expect((await entries()).single.source, PointSource.item);
   });
 }

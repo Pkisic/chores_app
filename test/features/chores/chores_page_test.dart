@@ -63,7 +63,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('two-column grid; a 40-char name fits without overflow',
+  testWidgets('a list, one chore per row; a 40-char name fits',
       (tester) async {
     await pumpChores(tester);
 
@@ -74,8 +74,8 @@ void main() {
 
     final long = tester.getTopLeft(find.text(longName));
     final short = tester.getTopLeft(find.text('Dishes'));
-    expect(long.dy, short.dy, reason: 'side by side in one row');
-    expect(long.dx, isNot(short.dx));
+    expect(long.dx, short.dx, reason: 'one column');
+    expect(long.dy, isNot(short.dy));
     expect(tester.widget<Text>(find.text(longName)).maxLines, 2);
     expect(tester.takeException(), isNull);
   });
@@ -102,33 +102,14 @@ void main() {
     expect(find.text('Invite code copied'), findsOneWidget);
   });
 
-  testWidgets('tiles show points; Did it again only when repeatable and > 0',
-      (tester) async {
-    await pumpChores(tester);
-
-    expect(find.text('0 pts'), findsNWidgets(2), reason: 'legacy doc reads 0');
-    expect(find.text('2 pts'), findsOneWidget);
-    final again = find.widgetWithText(OutlinedButton, 'Did it again');
-    expect(again, findsOneWidget, reason: 'Dishes only');
-    expect(tester.getSize(again).height, greaterThanOrEqualTo(44));
-
-    await tester.tap(again);
-    await tester.pump();
-    expect(find.text('+2 points'), findsOneWidget);
-    final entries = await db.collection('households/$hid/points').get();
-    expect(entries.docs.single.data(), containsPair('person_id', 'ana'));
-    expect(entries.docs.single.data(), containsPair('source', 'extra'));
-  });
-
-  testWidgets('1 point reads singular on the tile and the SnackBar',
+  testWidgets('rows show points, singular for 1, and no Did it again',
       (tester) async {
     await db.doc('households/$hid/chores/c2').update({'points': 1});
     await pumpChores(tester);
 
+    expect(find.text('0 pts'), findsNWidgets(2), reason: 'legacy doc reads 0');
     expect(find.text('1 pt'), findsOneWidget);
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Did it again'));
-    await tester.pump();
-    expect(find.text('+1 point'), findsOneWidget);
+    expect(find.text('Did it again'), findsNothing);
   });
 
   testWidgets('a new chore saves its points and repeatable switch',

@@ -6,7 +6,7 @@ class Chore {
   final String icon; // Material icon name key
   final int durationEstimate; // minutes
   final int points; // 0..100, earned per completion
-  final bool repeatable; // offers "Did it again"
+  final bool repeatable; // a done schedule item can be started again
 
   const Chore({
     required this.id,

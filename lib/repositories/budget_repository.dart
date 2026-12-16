@@ -60,6 +60,28 @@ class BudgetRepository {
           .doc(template.id.isEmpty ? null : template.id)
           .set(template.toJson());
 
+  /// Turns a one-off into a monthly bill from its month on. The one-off
+  /// becomes that month's instance, keeping its amount, status and note.
+  Future<void> makeRecurring(String householdId, Expense oneOff) {
+    final ref = _templates(householdId).doc();
+    final template = ExpenseTemplate(
+      id: ref.id,
+      title: oneOff.title,
+      estimateCents: oneOff.amountCents,
+      dueDay: oneOff.dueDate.toDate().day,
+      startMonth: oneOff.monthId,
+    );
+    final instance = {...oneOff.toJson(), 'template_id': ref.id};
+    return (_db.batch()
+          ..set(ref, template.toJson())
+          ..set(
+            _expenses(householdId).doc(template.instanceId(oneOff.monthId)),
+            instance,
+          )
+          ..delete(_expenses(householdId).doc(oneOff.id)))
+        .commit();
+  }
+
   /// Past months keep the bill; [lastMonthId] is the last month it applies to.
   Future<void> endTemplate(
     String householdId,

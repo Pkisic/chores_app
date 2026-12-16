@@ -78,8 +78,11 @@ class ScheduleItemCard extends ConsumerWidget {
     // Stops every running session on the item too (see TimerController).
     void complete() => run(() => controller.complete(view.slot));
 
+    // A repeatable chore can be done again: its timer starts like before.
+    final canStart = !view.isDone || view.chore.repeatable;
+
     void onTap() {
-      if (view.isDone) return;
+      if (!canStart) return;
       if (mineRunning) {
         run(() => controller.pause(view.slot));
       } else {
@@ -354,9 +357,11 @@ class ScheduleItemCard extends ConsumerWidget {
                           : 'once',
                     ),
                   ),
-                  if (!view.isDone)
+                  if (canStart)
                     IconButton(
-                      tooltip: 'Start timer for ${view.chore.name}',
+                      tooltip: view.isDone
+                          ? 'Start ${view.chore.name} again'
+                          : 'Start timer for ${view.chore.name}',
                       onPressed: start,
                       style: IconButton.styleFrom(
                         foregroundColor: playColor,
