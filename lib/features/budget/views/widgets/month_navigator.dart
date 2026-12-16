@@ -86,13 +86,16 @@ class MonthNavigator extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       )
-                    : GestureDetector(
-                        onTap: onToday,
+                    : TextButton(
+                        onPressed: onToday,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(44, 44),
+                          foregroundColor: AppColors.accent,
+                        ),
                         child: const Text(
                           'Back to this month',
                           style: TextStyle(
                             fontSize: 12,
-                            color: AppColors.accent,
                             fontWeight: FontWeight.w600,
                             decoration: TextDecoration.underline,
                             decorationColor: AppColors.accent,

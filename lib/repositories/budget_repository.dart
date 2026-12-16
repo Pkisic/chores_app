@@ -64,8 +64,37 @@ class BudgetRepository {
   Future<void> endTemplate(
     String householdId,
     String templateId,
-    String lastMonthId,
-  ) => _templates(householdId).doc(templateId).update({'end_month': lastMonthId});
+    String lastMonthId, {
+    WriteBatch? batch,
+  }) => _update(householdId, templateId, {'end_month': lastMonthId}, batch);
+
+  /// Changes the bill from now on; its month range stays.
+  Future<void> updateTemplate(
+    String householdId,
+    String templateId, {
+    required String title,
+    required int estimateCents,
+    required int dueDay,
+    WriteBatch? batch,
+  }) => _update(householdId, templateId, {
+    'title': title,
+    'estimate_cents': estimateCents,
+    'due_day': dueDay,
+  }, batch);
+
+  Future<void> _update(
+    String householdId,
+    String templateId,
+    Map<String, dynamic> data,
+    WriteBatch? batch,
+  ) async {
+    final doc = _templates(householdId).doc(templateId);
+    if (batch != null) {
+      batch.update(doc, data);
+    } else {
+      await doc.update(data);
+    }
+  }
 
   Future<void> upsertInstance(
     String householdId,

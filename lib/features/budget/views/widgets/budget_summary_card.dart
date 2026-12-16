@@ -29,7 +29,7 @@ class BudgetSummaryCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Available to spend',
+              const Text('Left to spend this month',
                   style: TextStyle(
                       color: AppColors.textSecondary, fontSize: 13)),
               const SizedBox(height: 4),

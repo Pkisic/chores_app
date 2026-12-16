@@ -18,7 +18,8 @@ class BudgetPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final household = ref.watch(householdProvider).value;
+    final householdAsync = ref.watch(householdProvider);
+    final household = householdAsync.value;
     final hasBudget = household?.budgetMonthlyCents != null;
 
     return Scaffold(
@@ -36,12 +37,14 @@ class BudgetPage extends ConsumerWidget {
             ],
           ),
           Expanded(
-            child: household == null
-                ? const LoadingIndicator()
-                : hasBudget
-                    ? _MonthView(currency: household.currency ?? 'RSD')
-                    : _EmptyState(
-                        onSetUp: () => _openSettings(context, household)),
+            child: householdAsync.hasError
+                ? ErrorDisplay(message: householdAsync.error.toString())
+                : household == null
+                    ? const LoadingIndicator()
+                    : hasBudget
+                        ? _MonthView(currency: household.currency ?? 'RSD')
+                        : _EmptyState(
+                            onSetUp: () => _openSettings(context, household)),
           ),
         ],
       ),

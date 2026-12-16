@@ -77,7 +77,7 @@ class ExpenseTile extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
-                        visualDensity: VisualDensity.compact,
+                        minimumSize: const Size(64, 44),
                       ),
                       child: const Text('Pay'),
                     )

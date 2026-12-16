@@ -66,6 +66,18 @@ void main() {
     expect(t.title, 'Rent');
   });
 
+  test('updateTemplate changes title, estimate and due day only', () async {
+    await repo.addTemplate(hid, tpl);
+    final batch = db.batch();
+    await repo.updateTemplate(hid, 't1',
+        title: 'Rent 2', estimateCents: 55000, dueDay: 3, batch: batch);
+    await batch.commit();
+
+    final t = (await repo.streamTemplates(hid).first).single;
+    expect([t.title, t.estimateCents, t.dueDay], ['Rent 2', 55000, 3]);
+    expect(t.startMonth, '2026-11');
+  });
+
   test('upsertInstance writes the deterministic id and merges', () async {
     await repo.upsertInstance(hid, instance);
     await repo.upsertInstance(hid, instance);

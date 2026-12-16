@@ -70,6 +70,7 @@ void main() {
     await pumpPage(tester);
 
     expect(find.text('December 2026'), findsOneWidget);
+    expect(find.text('Left to spend this month'), findsOneWidget);
     // Nov: nothing paid -> +180.000 carry-over. Dec: 95.000 paid.
     expect(find.text(formatMoney(26500000, 'RSD')), findsOneWidget);
     expect(find.text('+${formatMoney(18000000, 'RSD')}'), findsOneWidget);
@@ -89,6 +90,7 @@ void main() {
     await tester.tap(find.text('Pay'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, '3200.00'), findsOneWidget);
+    expect(find.text('Paid on Dec 16, 2026'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Mark paid'));
     await tester.pumpAndSettle();
 
@@ -102,5 +104,28 @@ void main() {
     expect(doc.data()?['amount_cents'], 320000);
     expect((doc.data()?['paid_date'] as Timestamp).toDate().day, 16);
     expect(find.text('Overdue'), findsNothing);
+  });
+
+  testWidgets('editing a monthly bill for this and future months',
+      (tester) async {
+    await pumpPage(tester);
+
+    final december = find.text('Due Dec 20, monthly');
+    await tester.scrollUntilVisible(december, 200);
+    await tester.tap(december);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, '3200.00'), '3500');
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('This and future months'));
+    await tester.pumpAndSettle();
+
+    final house = db.collection('households').doc(hid);
+    final tpl = await house.collection('expense_templates').doc('t1').get();
+    expect(tpl.data()?['estimate_cents'], 350000);
+    final dec = await house.collection('expenses').doc('2026-12_t1').get();
+    expect(dec.data()?['amount_cents'], 350000);
   });
 }
