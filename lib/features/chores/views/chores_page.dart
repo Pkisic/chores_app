@@ -6,6 +6,7 @@ import 'package:chores/providers/providers.dart';
 import 'package:chores/shared/constants.dart';
 import 'package:chores/shared/widgets.dart';
 import 'package:chores/features/chores/views/chore_form_sheet.dart';
+import 'package:chores/features/profile/views/profile_page.dart';
 
 class ChoresPage extends ConsumerWidget {
   const ChoresPage({super.key});
@@ -56,6 +57,8 @@ class ChoresPage extends ConsumerWidget {
                 loading: () => const SizedBox.shrink(),
                 error: (_, _) => const SizedBox.shrink(),
               ),
+              const SizedBox(width: 12),
+              const _ProfileButton(),
             ],
           ),
 
@@ -156,6 +159,35 @@ class ChoresPage extends ConsumerWidget {
                 const Text('Close', style: TextStyle(color: AppColors.accent)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// My initial in my colour; opens Profile.
+class _ProfileButton extends ConsumerWidget {
+  const _ProfileButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(currentMemberIdProvider);
+    final members = ref.watch(membersProvider).value ?? const <Member>[];
+    final name = members.where((m) => m.id == me).firstOrNull?.displayName;
+    final color = ref.watch(memberColorsProvider)[me] ?? AppColors.primary;
+    return Semantics(
+      button: true,
+      label: 'Profile',
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const ProfilePage())),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(44 / 3),
+            border: Border.all(color: Colors.white, width: 2),
+          ),
+          child: MemberAvatar(name: name ?? '', color: color),
+        ),
       ),
     );
   }

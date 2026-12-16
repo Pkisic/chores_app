@@ -41,6 +41,19 @@ await t('bob cannot rename alice', assertFails(updateDoc(doc(B,'households','h1'
 await t('unknown subcollection denied', assertFails(setDoc(doc(B,'households','h1','junk','x'),{a:1})));
 await t('existing member can rejoin with the code', assertSucceeds(setDoc(doc(B,'households','h1','members','bob'),{display_name:'B2',joined_at:Timestamp.now(),invite_code:'ABCDEF'})));
 await t('existing member with a wrong code cannot rewrite joined_at', assertFails(setDoc(doc(B,'households','h1','members','bob'),{display_name:'B',joined_at:Timestamp.now(),invite_code:'QQQQQQ'})));
+// ── member colour ──
+const bm = (db) => doc(db,'households','h1','members','bob');
+await t('member changes own colour and name', assertSucceeds(updateDoc(bm(B),{display_name:'Bob', color:'#45B7D1'})));
+await t('member cannot change another member colour', assertFails(updateDoc(doc(B,'households','h1','members','alice'),{color:'#45B7D1'})));
+await t('lowercase colour denied', assertFails(updateDoc(bm(B),{color:'#45b7d1'})));
+await t('bad colour denied', assertFails(updateDoc(bm(B),{color:'red'})));
+await t('41-char name denied', assertFails(updateDoc(bm(B),{display_name:'x'.repeat(41)})));
+await t('creator member may carry a colour', assertSucceeds((async()=>{ const b = writeBatch(E);
+  b.set(doc(E,'households','hc'), {invite_code:'CCCCCC', created_at: now, created_by:'eve'});
+  b.set(doc(E,'invites','CCCCCC'), {household_id:'hc'});
+  b.set(doc(E,'households','hc','members','eve'), {display_name:'E', joined_at: now, color:'#FF6B6B'});
+  await b.commit(); })()));
+await t('joining with a bad colour denied', assertFails(setDoc(doc(A,'households','hc','members','alice'),{display_name:'A',joined_at:now,invite_code:'CCCCCC',color:'#fff'})));
 // legacy household (no created_by), member added by hand
 await env.withSecurityRulesDisabled(async (c) => {
   const d = c.firestore();

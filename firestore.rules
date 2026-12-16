@@ -20,6 +20,10 @@ service cloud.firestore {
     function str(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
     function cents(v) { return v is int && v >= 0 && v <= 100000000; }
     function monthId(v) { return v is string && v.matches('^[0-9]{4}-(0[1-9]|1[0-2])$'); }
+    // Member colour is optional (legacy docs); when present it must be #RRGGBB.
+    function okColor(d) {
+      return !d.keys().hasAny(['color']) || (d.color is string && d.color.matches('^#[0-9A-F]{6}$'));
+    }
     function nullOr(v, max) { return v == null || (v is string && v.size() <= max); }
     function validExpense(d) {
       return keysOnly(d, ['month_id', 'title', 'amount_cents', 'status', 'due_date',
@@ -79,16 +83,18 @@ service cloud.firestore {
         allow read: if isMember(hid);
         // Join yourself: as the creator (same batch) or by presenting the invite code.
         allow create: if signedIn() && uid == me()
-          && keysOnly(request.resource.data, ['display_name', 'joined_at', 'invite_code'])
+          && keysOnly(request.resource.data, ['display_name', 'joined_at', 'invite_code', 'color'])
           && str(request.resource.data.display_name, 40)
           && request.resource.data.joined_at is timestamp
+          && okColor(request.resource.data)
           && (getAfter(hh(hid)).data.get('created_by', '') == me()
               || request.resource.data.get('invite_code', '') == get(hh(hid)).data.invite_code);
         allow update: if uid == me() && (
-          (changedOnly(['display_name']) && str(request.resource.data.display_name, 40))
+          (changedOnly(['display_name', 'color'])
+              && str(request.resource.data.display_name, 40) && okColor(request.resource.data))
           // rejoin with the same account: set() on an existing doc, code required
-          || (keysOnly(request.resource.data, ['display_name', 'joined_at', 'invite_code'])
-              && str(request.resource.data.display_name, 40)
+          || (keysOnly(request.resource.data, ['display_name', 'joined_at', 'invite_code', 'color'])
+              && str(request.resource.data.display_name, 40) && okColor(request.resource.data)
               && request.resource.data.joined_at is timestamp
               && request.resource.data.get('invite_code', '') == get(hh(hid)).data.invite_code));
         // no delete (no leave feature yet)

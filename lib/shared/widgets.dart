@@ -149,3 +149,42 @@ class ErrorDisplay extends StatelessWidget {
     );
   }
 }
+
+/// Rounded square with the member's initial on their colour.
+class MemberAvatar extends StatelessWidget {
+  final String name;
+  final Color color;
+  final double size;
+  final double fontSize;
+
+  const MemberAvatar({
+    super.key,
+    required this.name,
+    required this.color,
+    this.size = 44,
+    this.fontSize = 18,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(size / 3),
+      ),
+      // dark text: every member colour is light, white would fail contrast
+      child: Text(
+        initial,
+        style: TextStyle(
+          fontSize: fontSize,
+          fontWeight: FontWeight.w800,
+          color: AppColors.background,
+        ),
+      ),
+    );
+  }
+}

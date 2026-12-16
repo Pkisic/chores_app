@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:chores/models/models.dart';
+import 'package:chores/shared/constants.dart';
+import 'package:chores/shared/member_colors.dart';
 
 /// Repository for household-level Firestore operations.
 class HouseholdRepository {
@@ -33,7 +35,8 @@ class HouseholdRepository {
         ..set(doc, household.toJson())
         ..set(_db.collection('invites').doc(household.inviteCode),
             {'household_id': doc.id})
-        ..set(_membersCol(doc.id).doc(creator.id), creator.toJson());
+        ..set(_membersCol(doc.id).doc(creator.id),
+            {...creator.toJson(), 'color': MemberColors.options.first});
       try {
         await batch.commit();
         return household;
@@ -45,16 +48,32 @@ class HouseholdRepository {
 
   // ── Join household by invite code ──────────────────────────
   /// Returns the household id, or null if the code is unknown.
+  /// A rejoining member keeps their colour; a new one gets the first colour
+  /// nobody else uses (picked after joining: outsiders can't read members).
   Future<String?> joinByInviteCode(String code, Member member) async {
     final c = code.trim().toUpperCase();
     final invite = await _db.collection('invites').doc(c).get();
     if (!invite.exists) return null;
     final hid = invite.data()!['household_id'] as String;
-    await _membersCol(hid)
-        .doc(member.id)
-        .set({...member.toJson(), 'invite_code': c});
+    final me = _membersCol(hid).doc(member.id);
+    await me.set({...member.toJson(), 'invite_code': c}, SetOptions(merge: true));
+
+    final members = (await _membersCol(hid).get())
+        .docs
+        .map((d) => Member.fromJson(d.data(), d.id))
+        .toList();
+    if (members.any((m) => m.id == member.id && m.color != null)) return hid;
+    final others = members.where((m) => m.id != member.id).toList();
+    // shortcut: two people joining at once can get the same colour; they can change it in Profile.
+    await me.update({'color': firstFreeColor(memberColorHexes(others).values)});
     return hid;
   }
+
+  Future<void> updateProfile(String hid, String uid,
+          {required String displayName, required String color}) =>
+      _membersCol(hid)
+          .doc(uid)
+          .update({'display_name': displayName, 'color': color});
 
   // ── Stream a household ─────────────────────────────────────
   Stream<Household?> streamHousehold(String householdId) {

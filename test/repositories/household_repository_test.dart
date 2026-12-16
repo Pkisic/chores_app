@@ -29,6 +29,7 @@ void main() {
         .doc('ana')
         .get();
     expect(member.exists, isTrue);
+    expect(member.data()!['color'], '#FF6B6B');
   });
 
   test('joinByInviteCode returns id and writes member with invite_code',
@@ -47,6 +48,47 @@ void main() {
         .get();
     expect(m.data()!['invite_code'], h.inviteCode);
     expect(m.data()!['display_name'], 'Bob');
+    expect(m.data()!['color'], '#4ECDC4');
+  });
+
+  DocumentReference<Map<String, dynamic>> memberDoc(String h, String uid) =>
+      db.collection('households').doc(h).collection('members').doc(uid);
+
+  test('join picks the first colour not used by others, legacy included',
+      () async {
+    // legacy household: nobody has a colour, so ana = coral, bo = teal
+    await db.collection('invites').doc('LEGACY').set({'household_id': 'old'});
+    await memberDoc('old', 'ana')
+        .set({'display_name': 'Ana', 'joined_at': Timestamp(1, 0)});
+    await memberDoc('old', 'bo')
+        .set({'display_name': 'Bo', 'joined_at': Timestamp(2, 0)});
+
+    await repo.joinByInviteCode('LEGACY',
+        Member(id: 'cy', displayName: 'Cy', joinedAt: Timestamp(3, 0)));
+
+    expect((await memberDoc('old', 'cy').get()).data()!['color'], '#45B7D1');
+  });
+
+  test('rejoining keeps my colour', () async {
+    final h = await repo.createHousehold(creator: ana);
+    final bob = Member(id: 'bob', displayName: 'Bob', joinedAt: Timestamp.now());
+    await repo.joinByInviteCode(h.inviteCode, bob);
+    await memberDoc(h.id, 'bob').update({'color': '#BB8FCE'});
+
+    await repo.joinByInviteCode(h.inviteCode, bob);
+
+    expect((await memberDoc(h.id, 'bob').get()).data()!['color'], '#BB8FCE');
+  });
+
+  test('updateProfile writes name and colour', () async {
+    final h = await repo.createHousehold(creator: ana);
+
+    await repo.updateProfile(h.id, 'ana',
+        displayName: 'Ana B', color: '#82E0AA');
+
+    final d = (await memberDoc(h.id, 'ana').get()).data()!;
+    expect(d['display_name'], 'Ana B');
+    expect(d['color'], '#82E0AA');
   });
 
   test('joinByInviteCode returns null for unknown code', () async {
