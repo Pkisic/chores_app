@@ -9,12 +9,14 @@ service cloud.firestore {
     function me() { return request.auth.uid; }
     function hh(hid) { return /databases/$(database)/documents/households/$(hid); }
     // A member who left keeps their doc (names in history) but loses access.
-    function isMember(hid) {
-      let m = /databases/$(database)/documents/households/$(hid)/members/$(me());
-      return signedIn() && exists(m) && get(m).data.get('left_at', null) == null;
+    function isActive(hid, uid) {
+      let m = /databases/$(database)/documents/households/$(hid)/members/$(uid);
+      return exists(m) && get(m).data.get('left_at', null) == null;
     }
+    function isMember(hid) { return signedIn() && isActive(hid, me()); }
     function isCode(c) { return c is string && c.matches('^[A-HJ-NP-Z2-9]{6,10}$'); }
     function keysOnly(d, ks) { return d.keys().hasOnly(ks); }
+    function exactKeys(d, ks) { return d.keys().hasOnly(ks) && d.keys().hasAll(ks); }
     function changedOnly(ks) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(ks);
     }
@@ -42,6 +44,42 @@ service cloud.firestore {
         && d.get('due_day', null) is int && d.get('due_day', null) >= 1 && d.get('due_day', null) <= 31
         && monthId(d.get('start_month', null))
         && (d.get('end_month', null) == null || monthId(d.get('end_month', null)));
+    }
+    // Point entries: `item_<item_id>` for a scheduled item (any member, for any
+    // active member); any other id is an extra, also for any active member
+    // (Add time credits whoever did it). Only the earner deletes an extra.
+    function validEntry(hid, id, d) {
+      let base = ['person_id', 'points', 'chore_id', 'chore_name', 'source', 'at'];
+      return ((id.matches('^item_.+$')
+              && exactKeys(d, base.concat(['item_id', 'week_id'])) && d.source == 'item'
+              && str(d.item_id, 100) && id == 'item_' + d.item_id && str(d.week_id, 20))
+          || (!id.matches('^item_.+$')
+              && exactKeys(d, base) && d.source == 'extra'))
+        && str(d.person_id, 128) && isActive(hid, d.person_id)
+        && d.points is int && d.points >= 1 && d.points <= 100
+        && str(d.chore_id, 100) && str(d.chore_name, 200) && d.at is timestamp;
+    }
+    function validReward(d) {
+      return exactKeys(d, ['title', 'cost']) && str(d.title, 60)
+        && d.cost is int && d.cost >= 1 && d.cost <= 10000;
+    }
+    // A new redemption: by me, for another active member, at the reward's current
+    // title and cost (the app checks the balance; the rules can't sum).
+    function validRedemption(hid, d) {
+      return exactKeys(d, ['reward_id', 'title', 'cost', 'by', 'for', 'status', 'created_at'])
+        && d.by == me() && str(d['for'], 128) && d['for'] != me() && isActive(hid, d['for'])
+        && d.status == 'requested' && d.created_at is timestamp && str(d.reward_id, 100)
+        && get(/databases/$(database)/documents/households/$(hid)/rewards/$(d.reward_id)).data.cost == d.cost
+        && get(/databases/$(database)/documents/households/$(hid)/rewards/$(d.reward_id)).data.title == d.title;
+    }
+    // Only the target moves it on: requested -> accepted -> done, stamping the time.
+    function validProgress() {
+      let from = resource.data.status;
+      let d = request.resource.data;
+      return (from == 'requested' && d.status == 'accepted'
+              && changedOnly(['status', 'accepted_at']) && d.accepted_at is timestamp)
+        || (from == 'accepted' && d.status == 'done'
+              && changedOnly(['status', 'done_at']) && d.done_at is timestamp);
     }
     // budget fields are validated only when this write touches them.
     function validBudget() {
@@ -111,6 +149,29 @@ service cloud.firestore {
       match /expense_templates/{id} {
         allow read, delete: if isMember(hid);
         allow create, update: if isMember(hid) && validTemplate(request.resource.data);
+      }
+
+      match /points/{id} {
+        allow read: if isMember(hid);
+        allow create: if isMember(hid) && validEntry(hid, id, request.resource.data);
+        // item entries are a set (two phones completing at once); extras never change.
+        allow update: if isMember(hid) && id.matches('^item_.+$')
+          && validEntry(hid, id, request.resource.data);
+        // item_ reads no resource, so reopening an item without an entry still works.
+        allow delete: if isMember(hid)
+          && (id.matches('^item_.+$') || resource.data.person_id == me());
+      }
+      match /rewards/{id} {
+        allow read, delete: if isMember(hid);
+        allow create, update: if isMember(hid) && validReward(request.resource.data);
+      }
+      match /redemptions/{id} {
+        allow read: if isMember(hid);
+        allow create: if isMember(hid) && validRedemption(hid, request.resource.data);
+        allow update: if isMember(hid) && resource.data['for'] == me() && validProgress();
+        // cancel (refund): while requested, or at any status once the target left.
+        allow delete: if isMember(hid) && resource.data.by == me()
+          && (resource.data.status == 'requested' || !isActive(hid, resource.data['for']));
       }
 
       // Existing feature data: any member, full CRUD (matches product spec).

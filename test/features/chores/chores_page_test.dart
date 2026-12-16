@@ -35,6 +35,16 @@ void main() {
       'color': '#FF6B6B',
       'icon': 'dishes',
       'duration_estimate': 20,
+      'points': 2,
+      'repeatable': true,
+    });
+    await house.collection('chores').doc('c3').set({
+      'name': 'Water plants',
+      'color': '#FF6B6B',
+      'icon': 'clean',
+      'duration_estimate': 5,
+      'points': 0,
+      'repeatable': true,
     });
   });
 
@@ -57,7 +67,7 @@ void main() {
       (tester) async {
     await pumpChores(tester);
 
-    expect(find.text('2 chores. Tap one to edit, swipe left to delete.'),
+    expect(find.text('3 chores. Tap one to edit, swipe left to delete.'),
         findsOneWidget);
     expect(find.text('About 35 min'), findsOneWidget);
     expect(find.text('About 20 min'), findsOneWidget);
@@ -90,6 +100,71 @@ void main() {
 
     expect(copied, 'K7MQ4P');
     expect(find.text('Invite code copied'), findsOneWidget);
+  });
+
+  testWidgets('tiles show points; Did it again only when repeatable and > 0',
+      (tester) async {
+    await pumpChores(tester);
+
+    expect(find.text('0 pts'), findsNWidgets(2), reason: 'legacy doc reads 0');
+    expect(find.text('2 pts'), findsOneWidget);
+    final again = find.widgetWithText(OutlinedButton, 'Did it again');
+    expect(again, findsOneWidget, reason: 'Dishes only');
+    expect(tester.getSize(again).height, greaterThanOrEqualTo(44));
+
+    await tester.tap(again);
+    await tester.pump();
+    expect(find.text('+2 points'), findsOneWidget);
+    final entries = await db.collection('households/$hid/points').get();
+    expect(entries.docs.single.data(), containsPair('person_id', 'ana'));
+    expect(entries.docs.single.data(), containsPair('source', 'extra'));
+  });
+
+  testWidgets('1 point reads singular on the tile and the SnackBar',
+      (tester) async {
+    await db.doc('households/$hid/chores/c2').update({'points': 1});
+    await pumpChores(tester);
+
+    expect(find.text('1 pt'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Did it again'));
+    await tester.pump();
+    expect(find.text('+1 point'), findsOneWidget);
+  });
+
+  testWidgets('a new chore saves its points and repeatable switch',
+      (tester) async {
+    await pumpChores(tester);
+    await tester.tap(find.byTooltip('Add chore'));
+    await tester.pumpAndSettle();
+
+    final name = tester.widget<TextField>(find.byType(TextField));
+    expect(name.maxLength, 60);
+    final stepper = find.ancestor(
+        of: find.byTooltip('More points'), matching: find.byType(Row));
+    Finder value(String v) =>
+        find.descendant(of: stepper.first, matching: find.text(v));
+    expect(value('1'), findsOneWidget, reason: 'new chores start at 1');
+    await tester.enterText(find.byType(TextField), 'Laundry');
+    await tester.tap(find.byTooltip('More points'));
+    await tester.tap(find.byTooltip('More points'));
+    await tester.pump();
+    expect(value('3'), findsOneWidget);
+    expect(tester.getSize(find.byTooltip('Fewer points')).height,
+        greaterThanOrEqualTo(44));
+    expect(find.text('Can be done several times'), findsOneWidget);
+    await tester.ensureVisible(find.byType(Switch));
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Add Chore'));
+    await tester.tap(find.text('Add Chore'));
+    await tester.pumpAndSettle();
+
+    final saved = await db
+        .collection('households/$hid/chores')
+        .where('name', isEqualTo: 'Laundry')
+        .get();
+    expect(saved.docs.single.data(), containsPair('points', 3));
+    expect(saved.docs.single.data(), containsPair('repeatable', true));
   });
 
   testWidgets('Profile button opens Profile for a screen reader too',

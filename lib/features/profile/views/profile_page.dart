@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:chores/app/theme.dart';
+import 'package:chores/features/points/widgets/balance_card.dart';
+import 'package:chores/features/points/widgets/points_history.dart';
+import 'package:chores/features/points/widgets/redemptions_section.dart';
+import 'package:chores/features/points/widgets/rewards_section.dart';
 import 'package:chores/models/models.dart';
 import 'package:chores/providers/providers.dart';
 import 'package:chores/shared/constants.dart';
@@ -293,6 +297,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             ],
           ),
         ),
+        const BalanceCard(),
+        const ForYouSection(),
+        const RewardsSection(),
+        const YourRedemptionsSection(),
+        const PointsHistory(),
       ],
     );
   }

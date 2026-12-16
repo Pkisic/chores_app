@@ -40,4 +40,13 @@ void main() {
     expect(parseCents('-5'), isNull);
     expect(parseCents(''), isNull);
   });
+
+  test('points copy: singular for one, either sign', () {
+    expect(formatPts(1), '1 pt');
+    expect(formatPts(3), '3 pts');
+    expect(formatPoints(1), '1 point');
+    expect(formatPoints(5), '5 points');
+    expect(pointWord(-1), 'point');
+    expect(pointWord(0), 'points');
+  });
 }

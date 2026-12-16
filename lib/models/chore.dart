@@ -5,6 +5,8 @@ class Chore {
   final String color; // hex, e.g. '#FF6B6B'
   final String icon; // Material icon name key
   final int durationEstimate; // minutes
+  final int points; // 0..100, earned per completion
+  final bool repeatable; // offers "Did it again"
 
   const Chore({
     required this.id,
@@ -12,6 +14,8 @@ class Chore {
     required this.color,
     required this.icon,
     required this.durationEstimate,
+    this.points = 0,
+    this.repeatable = false,
   });
 
   factory Chore.fromJson(Map<String, dynamic> json, String docId) {
@@ -21,6 +25,8 @@ class Chore {
       color: json['color'] as String,
       icon: json['icon'] as String,
       durationEstimate: json['duration_estimate'] as int,
+      points: json['points'] as int? ?? 0,
+      repeatable: json['repeatable'] as bool? ?? false,
     );
   }
 
@@ -29,6 +35,8 @@ class Chore {
         'color': color,
         'icon': icon,
         'duration_estimate': durationEstimate,
+        'points': points,
+        'repeatable': repeatable,
       };
 
   Chore copyWith({
@@ -37,6 +45,8 @@ class Chore {
     String? color,
     String? icon,
     int? durationEstimate,
+    int? points,
+    bool? repeatable,
   }) {
     return Chore(
       id: id ?? this.id,
@@ -44,6 +54,8 @@ class Chore {
       color: color ?? this.color,
       icon: icon ?? this.icon,
       durationEstimate: durationEstimate ?? this.durationEstimate,
+      points: points ?? this.points,
+      repeatable: repeatable ?? this.repeatable,
     );
   }
 }
