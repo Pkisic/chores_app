@@ -81,6 +81,25 @@ class TimerController {
     await batch.commit();
   }
 
+  // ── Delete a schedule entry (logged time is kept) ──────────
+  // Closes every running session on it so no timer is orphaned.
+  Future<void> deleteSchedule(String scheduleId) async {
+    final hid = _householdId;
+    final logs = _ref.read(timeLogRepoProvider);
+    final running =
+        (await logs.getScheduleLogs(hid, scheduleId)).where((l) => l.isRunning);
+
+    final now = _now();
+    final batch = _ref.read(firestoreProvider).batch();
+    for (final log in running) {
+      await logs.closeSession(hid, log, now, batch: batch);
+    }
+    await _ref
+        .read(scheduleRepoProvider)
+        .deleteSchedule(hid, scheduleId, batch: batch);
+    await batch.commit();
+  }
+
   // ── Manual time (credited to whoever did it) ───────────────
   Future<void> addManual(
     ScheduleSlot slot, {
