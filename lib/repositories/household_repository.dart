@@ -66,11 +66,14 @@ class HouseholdRepository {
         .docs
         .map((d) => Member.fromJson(d.data(), d.id))
         .toList();
-    if (members.any((m) => m.id == member.id && m.color != null)) return hid;
     final others =
         members.where((m) => m.id != member.id && !m.hasLeft).toList();
+    final taken = memberColorHexes(others).values;
+    final mine = members.where((m) => m.id == member.id).firstOrNull?.color;
+    // A rejoining member keeps their colour unless someone active took it.
+    if (mine != null && !taken.contains(mine)) return hid;
     // shortcut: two people joining at once can get the same colour; they can change it in Profile.
-    await me.update({'color': firstFreeColor(memberColorHexes(others).values)});
+    await me.update({'color': firstFreeColor(taken)});
     return hid;
   }
 

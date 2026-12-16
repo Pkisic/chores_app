@@ -92,6 +92,18 @@ void main() {
     expect(d.containsKey('left_at'), isFalse);
   });
 
+  test('rejoining gets a new colour if an active member took mine', () async {
+    final h = await repo.createHousehold(creator: ana); // coral
+    await repo.leaveHousehold(h.id, 'ana', DateTime(2026, 12, 16));
+    await repo.joinByInviteCode(h.inviteCode,
+        Member(id: 'cy', displayName: 'Cy', joinedAt: Timestamp.now()));
+
+    await repo.joinByInviteCode(h.inviteCode, ana);
+
+    expect((await memberDoc(h.id, 'cy').get()).data()!['color'], '#FF6B6B');
+    expect((await memberDoc(h.id, 'ana').get()).data()!['color'], '#4ECDC4');
+  });
+
   test("a member who left doesn't block their colour for joiners", () async {
     final h = await repo.createHousehold(creator: ana); // coral
     await repo.leaveHousehold(h.id, 'ana', DateTime(2026, 12, 16));

@@ -127,8 +127,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               child: membersAsync.when(
                 loading: () => const LoadingIndicator(),
                 error: (e, _) => ErrorDisplay(message: e.toString()),
-                data: (members) =>
-                    _body(members.where((m) => !m.hasLeft).toList(), me),
+                data: (members) => _body(members, me),
               ),
             ),
             Padding(
@@ -156,9 +155,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     );
   }
 
-  /// [members] are the active ones; people who left free their colour.
-  Widget _body(List<Member> members, String? me) {
-    final hexes = memberColorHexes(members);
+  Widget _body(List<Member> all, String? me) {
+    // Same colours as memberColorsProvider; only active members take a swatch.
+    final hexes = memberColorHexes(all);
+    final members = all.where((m) => !m.hasLeft).toList();
     final self = members.where((m) => m.id == me).firstOrNull;
     if (!_loaded && self != null) {
       _loaded = true;

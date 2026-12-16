@@ -178,7 +178,8 @@ class _ProfileButton extends ConsumerWidget {
       button: true,
       label: 'Profile',
       excludeSemantics: true,
-      child: GestureDetector(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(44 / 3),
         onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const ProfilePage())),
         child: DecoratedBox(

@@ -70,6 +70,7 @@ await t('left member rejoins with the code', assertSucceeds(setDoc(bm(B),{displa
 await t('rejoin cleared left_at and kept colour', assertSucceeds((async()=>{ const d = (await getDoc(bm(B))).data();
   if ('left_at' in d || d.color !== '#45B7D1') throw new Error(JSON.stringify(d)); })()));
 await t('rejoined member reads chores', assertSucceeds(getDocs(collection(B,'households','h1','chores'))));
+await t('new joiner with the app write shape (merge + delete left_at)', assertSucceeds(setDoc(doc(B,'households','hc','members','bob'),{display_name:'B',joined_at:now,invite_code:'CCCCCC',left_at:deleteField()},{merge:true})));
 // legacy household (no created_by), member added by hand
 await env.withSecurityRulesDisabled(async (c) => {
   const d = c.firestore();
