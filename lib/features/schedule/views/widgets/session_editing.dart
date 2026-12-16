@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:chores/app/theme.dart';
 import 'package:chores/models/models.dart';
+import 'package:chores/providers/providers.dart';
 import 'package:chores/shared/constants.dart';
 import 'package:chores/shared/duration_picker.dart';
 import 'package:chores/shared/format.dart';
@@ -241,7 +242,8 @@ class _EditDurationDialogState extends State<_EditDurationDialog> {
 }
 
 /// Bottom sheet listing every session of one schedule item. Watches the
-/// week board so it updates live after edits.
+/// week board so it updates live after edits. History opens it too, for items
+/// whose schedule is gone from the board: those fall back to completed logs.
 class SessionsSheet extends ConsumerWidget {
   final String weekId;
   final String itemId;
@@ -268,6 +270,24 @@ class SessionsSheet extends ConsumerWidget {
       }
     }
 
+    final logs = view?.logs ??
+        [
+          for (final l in ref.watch(completedLogsProvider).valueOrNull ??
+              const <TimeLog>[])
+            if (l.itemId == itemId) l,
+        ].reversed.toList(); // oldest first, as on the board
+    final chore = view?.chore ??
+        ref
+            .watch(choresProvider)
+            .valueOrNull
+            ?.where((c) => c.id == logs.firstOrNull?.choreId)
+            .firstOrNull;
+    final day = view?.slot.day ?? logs.firstOrNull?.day;
+    final names = {
+      for (final m in ref.watch(membersProvider).valueOrNull ?? const <Member>[])
+        m.id: m.displayName,
+    };
+
     return Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.7,
@@ -277,7 +297,7 @@ class SessionsSheet extends ConsumerWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 16, 12, 24),
-      child: view == null
+      child: chore == null || day == null
           ? const SizedBox(height: 120)
           : Column(
               mainAxisSize: MainAxisSize.min,
@@ -297,13 +317,13 @@ class SessionsSheet extends ConsumerWidget {
                 Row(
                   children: [
                     Icon(
-                      ChoreIcons.fromKey(view.chore.icon),
-                      color: ChoreColors.fromHex(view.chore.color),
+                      ChoreIcons.fromKey(chore.icon),
+                      color: ChoreColors.fromHex(chore.color),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        '${view.chore.name} · ${DateFormat('EEE, MMM d').format(WeekId.dateOf(weekId, view.slot.day))}',
+                        '${chore.name} · ${DateFormat('EEE, MMM d').format(WeekId.dateOf(weekId, day))}',
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
@@ -314,7 +334,7 @@ class SessionsSheet extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                if (view.logs.isEmpty)
+                if (logs.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 24),
                     child: Text(
@@ -326,10 +346,10 @@ class SessionsSheet extends ConsumerWidget {
                   Flexible(
                     child: ListView(
                       shrinkWrap: true,
-                      children: view.logs
+                      children: logs
                           .map((log) => SessionRow(
                                 log: log,
-                                personName: board!.nameOf(log.personId) ?? '?',
+                                personName: names[log.personId] ?? '?',
                               ))
                           .toList(),
                     ),
