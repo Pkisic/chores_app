@@ -33,17 +33,18 @@ class CurrentMonthIdNotifier extends Notifier<String> {
 
   void _scheduleRollover(DateTime now, String monthId) {
     _rollover?.cancel();
-    final untilNext =
-        MonthId.startOf(MonthId.shift(monthId, 1)).difference(now);
+    final untilNext = MonthId.startOf(
+      MonthId.shift(monthId, 1),
+    ).difference(now);
     // Browsers fire timers over ~24.8 days at once, so check at least daily.
     const day = Duration(days: 1);
     _rollover = Timer(untilNext < day ? untilNext : day, refresh);
   }
 }
 
-final currentMonthIdProvider =
-    NotifierProvider<CurrentMonthIdNotifier, String>(
-        CurrentMonthIdNotifier.new);
+final currentMonthIdProvider = NotifierProvider<CurrentMonthIdNotifier, String>(
+  CurrentMonthIdNotifier.new,
+);
 
 // ── Month being viewed on the Budget page ────────────────────
 class SelectedMonthIdNotifier extends Notifier<String> {
@@ -57,7 +58,8 @@ class SelectedMonthIdNotifier extends Notifier<String> {
 
 final selectedMonthIdProvider =
     NotifierProvider<SelectedMonthIdNotifier, String>(
-        SelectedMonthIdNotifier.new);
+      SelectedMonthIdNotifier.new,
+    );
 
 // ── Firestore streams (every month; the builder picks the month) ──
 final expenseTemplatesProvider = StreamProvider<List<ExpenseTemplate>>((ref) {
@@ -73,8 +75,10 @@ final expensesProvider = StreamProvider<List<Expense>>((ref) {
 });
 
 // ── Combined month ───────────────────────────────────────────
-final budgetMonthProvider =
-    Provider.family<AsyncValue<BudgetMonth>, String>((ref, monthId) {
+final budgetMonthProvider = Provider.family<AsyncValue<BudgetMonth>, String>((
+  ref,
+  monthId,
+) {
   final household = ref.watch(householdProvider);
   final templates = ref.watch(expenseTemplatesProvider);
   final expenses = ref.watch(expensesProvider);

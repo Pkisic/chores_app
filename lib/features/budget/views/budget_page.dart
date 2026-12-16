@@ -20,7 +20,6 @@ class BudgetPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final householdAsync = ref.watch(householdProvider);
     final household = householdAsync.value;
-    final hasBudget = household?.budgetMonthlyCents != null;
 
     return Scaffold(
       body: Column(
@@ -30,7 +29,7 @@ class BudgetPage extends ConsumerWidget {
             accent: AppColors.accent,
             glowFrom: Alignment.topRight,
             actions: [
-              if (hasBudget)
+              if (household != null)
                 IconButton(
                   icon: const Icon(Icons.tune),
                   tooltip: 'Monthly budget',
@@ -40,7 +39,8 @@ class BudgetPage extends ConsumerWidget {
                     foregroundColor: AppColors.textSecondary,
                     fixedSize: const Size(44, 44),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
             ],
@@ -49,15 +49,16 @@ class BudgetPage extends ConsumerWidget {
             child: householdAsync.hasError
                 ? ErrorDisplay(message: householdAsync.error.toString())
                 : household == null
-                    ? const LoadingIndicator()
-                    : hasBudget
-                        ? _MonthView(currency: household.currency ?? 'RSD')
-                        : _EmptyState(
-                            onSetUp: () => _openSettings(context, household)),
+                ? const LoadingIndicator()
+                : _MonthView(
+                    currency: household.currency ?? 'RSD',
+                    hasBudget: household.budgetMonthlyCents != null,
+                    onSetBudget: () => _openSettings(context, household),
+                  ),
           ),
         ],
       ),
-      floatingActionButton: hasBudget
+      floatingActionButton: household != null
           ? FloatingActionButton(
               heroTag: 'add_expense',
               tooltip: 'Add expense',
@@ -83,40 +84,15 @@ class BudgetPage extends ConsumerWidget {
   }
 }
 
-class _EmptyState extends StatelessWidget {
-  final VoidCallback onSetUp;
-  const _EmptyState({required this.onSetUp});
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.account_balance_wallet_outlined,
-              size: 64, color: AppColors.textHint.withAlpha(100)),
-          const SizedBox(height: 16),
-          const Text(
-            'Track the joint account:\nbills, what is paid, and each share.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 16),
-          ),
-          const SizedBox(height: 20),
-          ElevatedButton(
-            onPressed: onSetUp,
-            style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary),
-            child: const Text('Set monthly budget'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _MonthView extends ConsumerWidget {
   final String currency;
-  const _MonthView({required this.currency});
+  final bool hasBudget;
+  final VoidCallback onSetBudget;
+  const _MonthView({
+    required this.currency,
+    required this.hasBudget,
+    required this.onSetBudget,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -124,7 +100,9 @@ class _MonthView extends ConsumerWidget {
     final currentMonthId = ref.watch(currentMonthIdProvider);
     final notifier = ref.read(selectedMonthIdProvider.notifier);
 
-    return ref.watch(budgetMonthProvider(monthId)).when(
+    return ref
+        .watch(budgetMonthProvider(monthId))
+        .when(
           loading: () => const LoadingIndicator(),
           error: (e, _) => ErrorDisplay(message: e.toString()),
           data: (month) => Column(
@@ -137,7 +115,14 @@ class _MonthView extends ConsumerWidget {
                 onNext: notifier.next,
                 onToday: notifier.goToCurrent,
               ),
-              Expanded(child: _MonthList(month: month, currency: currency)),
+              Expanded(
+                child: _MonthList(
+                  month: month,
+                  currency: currency,
+                  hasBudget: hasBudget,
+                  onSetBudget: onSetBudget,
+                ),
+              ),
             ],
           ),
         );
@@ -147,7 +132,14 @@ class _MonthView extends ConsumerWidget {
 class _MonthList extends ConsumerWidget {
   final BudgetMonth month;
   final String currency;
-  const _MonthList({required this.month, required this.currency});
+  final bool hasBudget;
+  final VoidCallback onSetBudget;
+  const _MonthList({
+    required this.month,
+    required this.currency,
+    required this.hasBudget,
+    required this.onSetBudget,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -157,7 +149,11 @@ class _MonthList extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.only(top: 8, bottom: 88),
       children: [
-        BudgetSummaryCard(month: month, currency: currency),
+        BudgetSummaryCard(
+          month: month,
+          currency: currency,
+          onSetBudget: hasBudget ? null : onSetBudget,
+        ),
         if (month.overdue.isNotEmpty) ...[
           const _SectionTitle('Overdue', color: AppColors.primary),
           for (final e in month.overdue)
@@ -172,9 +168,11 @@ class _MonthList extends ConsumerWidget {
         if (month.items.isEmpty)
           const Padding(
             padding: EdgeInsets.all(24),
-            child: Text('No expenses yet. Tap + to add one.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.textSecondary)),
+            child: Text(
+              'No expenses yet. Tap + to add one.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
           ),
         for (final e in month.items)
           ExpenseTile(expense: e, currency: currency, onTap: () => actions(e)),
@@ -195,7 +193,10 @@ class _SectionTitle extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-            color: color, fontSize: 14, fontWeight: FontWeight.w700),
+          color: color,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }

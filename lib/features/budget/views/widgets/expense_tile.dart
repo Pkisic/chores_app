@@ -30,8 +30,8 @@ class ExpenseTile extends StatelessWidget {
     final when = overdue
         ? 'For ${monthLabel(e.monthId)}, was due ${day.format(e.dueDate.toDate())}'
         : e.isPaid && e.paidDate != null
-            ? 'Paid ${day.format(e.paidDate!.toDate())}, $kind'
-            : 'Due ${day.format(e.dueDate.toDate())}, $kind';
+        ? 'Paid ${day.format(e.paidDate!.toDate())}, $kind'
+        : 'Due ${day.format(e.dueDate.toDate())}, $kind';
     // An unpaid recurring amount is the template's estimate.
     final estimate = e.isUnpaid && e.templateId != null;
 
@@ -44,18 +44,24 @@ class ExpenseTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(e.title,
-                    style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary)),
+                Text(
+                  e.title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text(when,
-                    style: TextStyle(
-                        fontSize: 13,
-                        color: overdue
-                            ? AppColors.primaryLight
-                            : AppColors.textSecondary)),
+                Text(
+                  when,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: overdue
+                        ? AppColors.primaryLight
+                        : AppColors.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
@@ -66,9 +72,10 @@ class ExpenseTile extends StatelessWidget {
               Text(
                 '${estimate ? '~' : ''}${formatMoney(e.amountCents, currency)}',
                 style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
               ),
               const SizedBox(height: 6),
               overdue
@@ -103,9 +110,14 @@ class _StatusChip extends StatelessWidget {
         color: color.withAlpha(35),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Text(paid ? 'Paid' : 'Unpaid',
-          style: TextStyle(
-              color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+      child: Text(
+        paid ? 'Paid' : 'Unpaid',
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }
