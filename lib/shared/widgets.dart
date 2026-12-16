@@ -50,15 +50,17 @@ class GlassCard extends StatelessWidget {
   }
 }
 
-/// Header backdrop: a soft radial glow of [accent] from the top-left corner.
+/// Header backdrop: a soft radial glow of [accent] from the [from] corner.
 class HeaderGlow extends StatelessWidget {
   final Widget child;
   final Color accent;
+  final Alignment from;
 
   const HeaderGlow({
     super.key,
     required this.child,
     this.accent = AppColors.primary,
+    this.from = Alignment.topLeft,
   });
 
   @override
@@ -73,7 +75,7 @@ class HeaderGlow extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         gradient: RadialGradient(
-          center: Alignment.topLeft,
+          center: from,
           // relative to the shorter side (height): fades out ~60% across
           radius: 3,
           colors: [accent.withAlpha(71), accent.withAlpha(0)],
@@ -85,29 +87,41 @@ class HeaderGlow extends StatelessWidget {
   }
 }
 
-/// Screen header: big title with optional actions on the glow backdrop.
+/// Screen header: big title with optional actions on the glow backdrop, and
+/// an optional [bottom] below the title row.
 class GradientHeader extends StatelessWidget {
   final String title;
   final List<Widget>? actions;
+  final Widget? bottom;
   final Color accent;
+  final Alignment glowFrom;
 
   const GradientHeader({
     super.key,
     required this.title,
     this.actions,
+    this.bottom,
     this.accent = AppColors.primary,
+    this.glowFrom = Alignment.topLeft,
   });
 
   @override
   Widget build(BuildContext context) {
+    final row = Row(
+      children: [
+        Expanded(child: Text(title, style: headerTitleStyle)),
+        ...?actions,
+      ],
+    );
     return HeaderGlow(
       accent: accent,
-      child: Row(
-        children: [
-          Expanded(child: Text(title, style: headerTitleStyle)),
-          ...?actions,
-        ],
-      ),
+      from: glowFrom,
+      child: bottom == null
+          ? row
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [row, bottom!],
+            ),
     );
   }
 }
