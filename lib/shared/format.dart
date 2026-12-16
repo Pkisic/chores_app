@@ -30,3 +30,11 @@ String formatMoney(int cents, String currency) {
     decimalDigits: 2,
   ).format(cents / 100);
 }
+
+/// Typed amount to cents: `6500`, `6500.5` or `6500,50`. Null when it is not
+/// a plain amount (thousand separators are rejected, not misread).
+int? parseCents(String input) {
+  final m = RegExp(r'^(\d{1,9})(?:[.,](\d{1,2}))?$').firstMatch(input.trim());
+  if (m == null) return null;
+  return int.parse(m[1]!) * 100 + int.parse((m[2] ?? '0').padRight(2, '0'));
+}

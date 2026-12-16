@@ -16,4 +16,13 @@ void main() {
     expect(formatMoney(-5050, 'EUR'), '-50,50 EUR');
     expect(formatMoney(0, 'RSD'), '0,00 RSD');
   });
+
+  test('typed amounts parse to cents', () {
+    expect(parseCents('6500'), 650000);
+    expect(parseCents(' 6500.5 '), 650050);
+    expect(parseCents('6500,05'), 650005);
+    expect(parseCents('6.500'), isNull);
+    expect(parseCents('-5'), isNull);
+    expect(parseCents(''), isNull);
+  });
 }

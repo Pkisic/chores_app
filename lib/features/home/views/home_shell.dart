@@ -6,6 +6,7 @@ import 'package:chores/providers/providers.dart';
 import 'package:chores/features/chores/views/chores_page.dart';
 import 'package:chores/features/schedule/views/schedule_page.dart';
 import 'package:chores/features/history/views/history_page.dart';
+import 'package:chores/features/budget/views/budget_page.dart';
 import 'package:chores/features/schedule/state/week_providers.dart';
 
 /// Bottom-navigation shell after onboarding.
@@ -44,6 +45,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
     ChoresPage(),
     SchedulePage(),
     HistoryPage(),
+    BudgetPage(),
   ];
 
   @override
@@ -103,6 +105,11 @@ class _HomeShellState extends ConsumerState<HomeShell>
               icon: Icon(Icons.history_outlined),
               activeIcon: Icon(Icons.history),
               label: 'History',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.account_balance_wallet_outlined),
+              activeIcon: Icon(Icons.account_balance_wallet),
+              label: 'Budget',
             ),
           ],
         ),
