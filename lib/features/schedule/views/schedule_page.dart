@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:chores/app/theme.dart';
 import 'package:chores/models/models.dart';
-import 'package:chores/shared/week.dart';
 import 'package:chores/shared/widgets.dart';
 import 'package:chores/features/schedule/state/timer_controller.dart';
 import 'package:chores/features/schedule/state/week_board.dart';
+import 'package:chores/features/schedule/state/week_fairness.dart';
 import 'package:chores/features/schedule/state/week_providers.dart';
 import 'package:chores/features/schedule/views/schedule_form_sheet.dart';
 import 'package:chores/features/schedule/views/widgets/day_header.dart';
+import 'package:chores/features/schedule/views/widgets/fairness_bar.dart';
 import 'package:chores/features/schedule/views/widgets/running_elsewhere_banner.dart';
 import 'package:chores/features/schedule/views/widgets/schedule_item_card.dart';
 import 'package:chores/features/schedule/views/widgets/week_navigator.dart';
@@ -22,17 +23,22 @@ class SchedulePage extends ConsumerWidget {
     final currentWeekId = ref.watch(currentWeekIdProvider);
     final weekNotifier = ref.read(selectedWeekIdProvider.notifier);
     final boardAsync = ref.watch(weekBoardProvider(weekId));
+    final board = boardAsync.value;
 
     return Scaffold(
       body: Column(
         children: [
-          const GradientHeader(title: 'Weekly Schedule'),
           WeekNavigator(
             weekId: weekId,
             currentWeekId: currentWeekId,
             onPrevious: weekNotifier.previous,
             onNext: weekNotifier.next,
             onToday: weekNotifier.goToCurrent,
+            footer: board == null
+                ? null
+                : FairnessBar(
+                    shares: weekFairness(board, board.members.values.toList()),
+                  ),
           ),
           RunningElsewhereBanner(selectedWeekId: weekId),
           Expanded(
@@ -85,7 +91,7 @@ class _WeekView extends ConsumerWidget {
     final today = ref.watch(todayProvider).weekday;
 
     return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 80),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
       itemCount: 7,
       itemBuilder: (context, index) {
         final day = index + 1;
@@ -95,31 +101,22 @@ class _WeekView extends ConsumerWidget {
           children: [
             DayHeader(
               day: day,
-              date: WeekId.dateOf(board.weekId, day),
               isToday: isCurrentWeek && day == today,
+              done: items.where((v) => v.isDone).length,
+              total: items.length,
             ),
-            if (items.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(left: 62, bottom: 8),
-                child: Text(
-                  'Nothing scheduled',
-                  style: TextStyle(color: AppColors.textHint, fontSize: 13),
+            ...items.map(
+              (view) => ScheduleItemCard(
+                view: view,
+                board: board,
+                onEdit: () => openScheduleForm(
+                  context,
+                  weekId: board.weekId,
+                  schedule: view.schedule,
                 ),
-              )
-            else
-              ...items.map(
-                (view) => ScheduleItemCard(
-                  view: view,
-                  board: board,
-                  onEdit: () => openScheduleForm(
-                    context,
-                    weekId: board.weekId,
-                    schedule: view.schedule,
-                  ),
-                  onDelete: () => _deleteSchedule(context, ref, view.schedule),
-                ),
+                onDelete: () => _deleteSchedule(context, ref, view.schedule),
               ),
-            const Divider(indent: 20, endIndent: 20),
+            ),
           ],
         );
       },

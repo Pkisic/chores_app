@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:chores/app/theme.dart';
 import 'package:chores/models/models.dart';
 import 'package:chores/shared/constants.dart';
 import 'package:chores/shared/member_colors.dart';
@@ -37,5 +38,16 @@ void main() {
     final colors =
         memberColors([m('ana', 1, '#FF6B6B'), m('bo', 2, '#45B7D1'), m('cy', 3)]);
     expect(colors['cy'], teal);
+  });
+
+  test('onMemberColor: dark text on every member option, white on dark fills',
+      () {
+    for (final hex in MemberColors.options) {
+      final fill = ChoreColors.fromHex(hex);
+      // the running card's darker gradient end must pass too
+      final darker = Color.lerp(fill, Colors.black, 0.12)!;
+      expect(onMemberColor(darker), AppColors.background, reason: hex);
+    }
+    expect(onMemberColor(const Color(0xFF203040)), Colors.white);
   });
 }

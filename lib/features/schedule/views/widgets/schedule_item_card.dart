@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:chores/app/theme.dart';
-import 'package:chores/models/models.dart';
 import 'package:chores/providers/providers.dart';
 import 'package:chores/shared/constants.dart';
+import 'package:chores/shared/format.dart';
+import 'package:chores/shared/member_colors.dart';
 import 'package:chores/features/schedule/state/timer_controller.dart';
 import 'package:chores/features/schedule/state/week_board.dart';
 import 'package:chores/features/schedule/views/widgets/add_time_dialog.dart';
@@ -13,8 +14,10 @@ import 'package:chores/features/schedule/views/widgets/session_editing.dart';
 
 /// One scheduled item (chore × day × week) with its timer and done state.
 ///
-/// States: open · running (mine) · in progress by others · paused (has time)
-/// · done. Tapping the card starts/pauses my timer.
+/// Running: filled with the runner's colour, big timer, Pause/Start + Done.
+/// Done: quiet card, check and name in the completer's colour.
+/// Open (or paused): quiet card, play button in the assignee's colour.
+/// Tapping the card starts/pauses my timer; the menu holds the rest.
 class ScheduleItemCard extends ConsumerWidget {
   final ScheduleItemView view;
   final WeekBoard board;
@@ -32,13 +35,12 @@ class ScheduleItemCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(currentMemberIdProvider);
+    final colors = ref.watch(memberColorsProvider);
     final controller = ref.read(timerControllerProvider);
-    final color = ChoreColors.fromHex(view.chore.color);
-
     final mineRunning = view.isRunningFor(me);
-    final others = view.runningByOthers(me);
-    final highlighted = view.hasTime || view.isDone;
-    final accent = view.isDone ? AppColors.success : color;
+
+    String nameOf(String? id) =>
+        id != null && id == me ? 'You' : board.nameOf(id) ?? '—';
 
     Future<void> run(Future<void> Function() action) async {
       HapticFeedback.lightImpact();
@@ -54,8 +56,7 @@ class ScheduleItemCard extends ConsumerWidget {
     }
 
     Future<void> addTime() async {
-      final members =
-          board.members.values.where((m) => !m.hasLeft).toList();
+      final members = board.members.values.where((m) => !m.hasLeft).toList();
       final entry = await AddTimeDialog.show(
         context,
         chore: view.chore,
@@ -72,17 +73,285 @@ class ScheduleItemCard extends ConsumerWidget {
       );
     }
 
+    void start() => run(() => controller.start(view.slot));
+
     void onTap() {
       if (view.isDone) return;
       if (mineRunning) {
         run(() => controller.pause(view.slot));
       } else {
-        run(() => controller.start(view.slot));
+        start();
       }
     }
 
-    final textColor = highlighted ? Colors.white : AppColors.textPrimary;
-    final subColor = highlighted ? Colors.white70 : AppColors.textSecondary;
+    Widget menu(Color color) => PopupMenuButton<VoidCallback>(
+      tooltip: 'More',
+      icon: Icon(Icons.more_vert, color: color),
+      color: AppColors.surface,
+      onSelected: (action) => action(),
+      itemBuilder: (_) => [
+        PopupMenuItem(value: addTime, child: const Text('Add time')),
+        if (view.logs.isNotEmpty)
+          PopupMenuItem(
+            value: () => SessionsSheet.show(context, view),
+            child: const Text('Sessions'),
+          ),
+        PopupMenuItem(value: onEdit, child: const Text('Edit schedule')),
+        if (view.isDone)
+          PopupMenuItem(
+            value: () => run(() => controller.reopen(view.slot)),
+            child: const Text('Reopen'),
+          ),
+      ],
+    );
+
+    final assignee = view.slot.assignedPersonId;
+    final assigneeLeft = board.members[assignee]?.hasLeft ?? false;
+    final estimate =
+        '${nameOf(assignee)}, est. ${view.chore.durationEstimate} min';
+
+    final Widget card;
+    if (view.isRunning) {
+      final runner = mineRunning ? me! : view.runningLogs.first.personId;
+      final fill = colors[runner] ?? AppColors.textSecondary;
+      final fillDark = Color.lerp(fill, Colors.black, 0.12)!;
+      final fg = onMemberColor(fillDark);
+      final runners = view.runningLogs.map((l) => nameOf(l.personId)).toSet();
+      card = Container(
+        key: const Key('running-card'),
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [fill, fillDark],
+          ),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 4, 16),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      _IconBox(
+                        background: fg.withAlpha(46),
+                        child: Icon(
+                          ChoreIcons.fromKey(view.chore.icon),
+                          color: fg,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _Titles(
+                          title: view.chore.name,
+                          titleStyle: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: fg,
+                          ),
+                          subtitle: estimate,
+                          subtitleColor: fg,
+                          tag: assigneeLeft ? 'Left' : null,
+                        ),
+                      ),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: fg.withAlpha(36),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            mineRunning
+                                ? 'Running'
+                                : '${runners.join(', ')} running',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: fg,
+                            ),
+                          ),
+                        ),
+                      ),
+                      menu(fg),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      // Tap the time to see, edit or delete sessions.
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () => SessionsSheet.show(context, view),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: ElapsedText(
+                                view: view,
+                                style: TextStyle(
+                                  fontSize: 40,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.8,
+                                  color: fg,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        tooltip: mineRunning ? 'Pause' : 'Start my timer',
+                        onPressed: mineRunning
+                            ? () => run(() => controller.pause(view.slot))
+                            : start,
+                        style: IconButton.styleFrom(
+                          backgroundColor: fg.withAlpha(36),
+                          foregroundColor: fg,
+                          fixedSize: const Size(48, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        icon: Icon(
+                          mineRunning
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: () =>
+                            run(() => controller.complete(view.slot)),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: fg,
+                          foregroundColor: fillDark,
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 18),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        child: const Text('Done'),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    } else {
+      final String subtitle;
+      final Color subtitleColor;
+      final Widget leading;
+      if (view.isDone) {
+        final doneColor = colors[view.completedBy] ?? AppColors.textSecondary;
+        subtitle = [
+          view.completedBy == null ? 'Done' : nameOf(view.completedBy),
+          if (view.loggedSeconds > 0) DurationFormat.format(view.loggedSeconds),
+        ].join(', ');
+        subtitleColor = doneColor;
+        leading = _IconBox(
+          background: doneColor.withAlpha(41),
+          child: Icon(Icons.check_rounded, color: doneColor, size: 22),
+        );
+      } else {
+        subtitle = view.loggedSeconds > 0
+            ? '$estimate · ${DurationFormat.format(view.loggedSeconds)} so far'
+            : estimate;
+        subtitleColor = AppColors.textSecondary;
+        leading = _IconBox(
+          background: AppColors.surfaceLight,
+          child: Icon(
+            ChoreIcons.fromKey(view.chore.icon),
+            color: AppColors.textSecondary,
+            size: 22,
+          ),
+        );
+      }
+      final playColor = colors[assignee] ?? AppColors.textSecondary;
+      card = Container(
+        margin: const EdgeInsets.symmetric(vertical: 5),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
+              child: Row(
+                children: [
+                  leading,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _Titles(
+                      title: view.chore.name,
+                      titleStyle: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: view.isDone
+                            ? AppColors.textSecondary
+                            : AppColors.textPrimary,
+                        decoration: view.isDone
+                            ? TextDecoration.lineThrough
+                            : null,
+                        decorationColor: AppColors.textSecondary,
+                      ),
+                      subtitle: subtitle,
+                      subtitleColor: subtitleColor,
+                      tag: assigneeLeft
+                          ? 'Left'
+                          : view.schedule.recurring
+                          ? null
+                          : 'once',
+                    ),
+                  ),
+                  if (!view.isDone)
+                    IconButton(
+                      tooltip: 'Start timer for ${view.chore.name}',
+                      onPressed: start,
+                      style: IconButton.styleFrom(
+                        foregroundColor: playColor,
+                        fixedSize: const Size(44, 44),
+                        side: BorderSide(color: playColor, width: 1.5),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                    ),
+                  menu(AppColors.textSecondary),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Dismissible(
       key: ValueKey(view.slot.itemId),
@@ -90,10 +359,10 @@ class ScheduleItemCard extends ConsumerWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 24),
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        margin: const EdgeInsets.symmetric(vertical: 5),
         decoration: BoxDecoration(
           color: AppColors.error.withAlpha(60),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(20),
         ),
         child: const Icon(Icons.delete_outline, color: AppColors.error),
       ),
@@ -138,285 +407,16 @@ class ScheduleItemCard extends ConsumerWidget {
         if (ok == true) onDelete();
         return false;
       },
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-        decoration: BoxDecoration(
-          color: highlighted
-              ? accent.withAlpha(45)
-              : AppColors.card.withAlpha(200),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: highlighted ? accent : color.withAlpha(60),
-            width: highlighted ? 2.0 : 1.0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: highlighted
-                  ? accent.withAlpha(70)
-                  : Colors.black.withAlpha(40),
-              blurRadius: highlighted ? 12 : 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      _ChoreIcon(
-                        icon: ChoreIcons.fromKey(view.chore.icon),
-                        color: color,
-                        highlighted: highlighted,
-                        done: view.isDone,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    view.chore.name,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: textColor,
-                                      decoration: view.isDone
-                                          ? TextDecoration.lineThrough
-                                          : null,
-                                      decorationColor: Colors.white70,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                _Tag(
-                                  label: view.schedule.recurring ? '↻' : 'once',
-                                  color: AppColors.accent,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.person_outline,
-                                  size: 13,
-                                  color: subColor,
-                                ),
-                                const SizedBox(width: 3),
-                                Flexible(
-                                  child: Text(
-                                    board.nameOf(view.slot.assignedPersonId) ??
-                                        '—',
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: subColor,
-                                    ),
-                                  ),
-                                ),
-                                if (board.members[view.slot.assignedPersonId]
-                                        ?.hasLeft ??
-                                    false) ...[
-                                  const SizedBox(width: 4),
-                                  const _Tag(
-                                    label: 'Left',
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ],
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  flex: 2,
-                                  child: Text(
-                                    _statusText(mineRunning, others),
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: _statusColor(mineRunning, others),
-                                      fontWeight: view.isRunning || view.isDone
-                                          ? FontWeight.w600
-                                          : FontWeight.normal,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        icon: Icon(
-                          Icons.alarm_add_rounded,
-                          size: 20,
-                          color: highlighted ? Colors.white : color,
-                        ),
-                        tooltip: 'Add custom time',
-                        onPressed: addTime,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      IconButton(
-                        icon: Icon(
-                          Icons.edit_outlined,
-                          size: 18,
-                          color: highlighted
-                              ? Colors.white70
-                              : AppColors.textHint,
-                        ),
-                        tooltip: 'Edit schedule',
-                        onPressed: onEdit,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ],
-                  ),
-                  if (highlighted) ...[
-                    const SizedBox(height: 10),
-                    Divider(height: 1, color: Colors.white.withAlpha(50)),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        // Tap the time to see, edit or delete sessions.
-                        InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () => SessionsSheet.show(context, view),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 6,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  view.isRunning
-                                      ? Icons.timer
-                                      : Icons.timer_outlined,
-                                  size: 16,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(width: 6),
-                                ElapsedText(
-                                  view: view,
-                                  style: const TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                const SizedBox(width: 2),
-                                const Icon(
-                                  Icons.expand_more,
-                                  size: 16,
-                                  color: Colors.white70,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _Contributors(view: view, board: board),
-                        ),
-                        ..._actions(
-                          mineRunning: mineRunning,
-                          onRun: run,
-                          controller: controller,
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+      child: card,
     );
-  }
-
-  List<Widget> _actions({
-    required bool mineRunning,
-    required Future<void> Function(Future<void> Function()) onRun,
-    required TimerController controller,
-  }) {
-    if (view.isDone) {
-      return [
-        IconButton(
-          icon: const Icon(Icons.undo_rounded, color: Colors.white),
-          tooltip: 'Reopen',
-          onPressed: () => onRun(() => controller.reopen(view.slot)),
-        ),
-      ];
-    }
-    return [
-      IconButton(
-        icon: Icon(
-          mineRunning ? Icons.pause_circle_filled : Icons.play_circle_filled,
-          color: Colors.white,
-          size: 30,
-        ),
-        tooltip: mineRunning ? 'Pause' : 'Start my timer',
-        onPressed: () => onRun(
-          () => mineRunning
-              ? controller.pause(view.slot)
-              : controller.start(view.slot),
-        ),
-      ),
-      IconButton(
-        icon: const Icon(
-          Icons.check_circle_rounded,
-          color: AppColors.success,
-          size: 30,
-        ),
-        tooltip: 'Stop & Complete',
-        onPressed: () => onRun(() => controller.complete(view.slot)),
-      ),
-    ];
-  }
-
-  String _statusText(bool mineRunning, List<TimeLog> others) {
-    if (view.isDone) {
-      final by = board.nameOf(view.completedBy);
-      return by == null ? '• Done' : '• Done by $by';
-    }
-    if (mineRunning) return '• Running…';
-    if (others.isNotEmpty) {
-      final names = others.map((l) => board.nameOf(l.personId) ?? '?').toSet();
-      return '• In progress by ${names.join(', ')}';
-    }
-    if (view.loggedSeconds > 0) return '• Paused · tap to resume';
-    return '• Tap to start';
-  }
-
-  Color _statusColor(bool mineRunning, List<TimeLog> others) {
-    if (view.isDone) return Colors.white;
-    if (mineRunning) return AppColors.primaryLight;
-    if (others.isNotEmpty) return AppColors.accentLight;
-    if (view.hasTime) return Colors.white60;
-    return AppColors.textHint;
   }
 }
 
-class _ChoreIcon extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final bool highlighted;
-  final bool done;
+class _IconBox extends StatelessWidget {
+  final Color background;
+  final Widget child;
 
-  const _ChoreIcon({
-    required this.icon,
-    required this.color,
-    required this.highlighted,
-    required this.done,
-  });
+  const _IconBox({required this.background, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -424,85 +424,63 @@ class _ChoreIcon extends StatelessWidget {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: done
-            ? AppColors.success.withAlpha(110)
-            : color.withAlpha(highlighted ? 110 : 35),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: highlighted
-              ? (done ? AppColors.success : color)
-              : Colors.transparent,
-          width: 1.5,
-        ),
+        color: background,
+        borderRadius: BorderRadius.circular(14),
       ),
-      child: Icon(
-        done ? Icons.check_rounded : icon,
-        color: highlighted ? Colors.white : color,
-        size: 22,
-      ),
+      child: Center(child: child),
     );
   }
 }
 
-class _Tag extends StatelessWidget {
-  final String label;
-  final Color color;
+/// Chore name over a one-line subtitle, with an optional small tag.
+class _Titles extends StatelessWidget {
+  final String title;
+  final TextStyle titleStyle;
+  final String subtitle;
+  final Color subtitleColor;
+  final String? tag;
 
-  const _Tag({required this.label, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withAlpha(30),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(label, style: TextStyle(color: color, fontSize: 11)),
-    );
-  }
-}
-
-/// Small chips naming everyone who logged time or is timing right now.
-class _Contributors extends StatelessWidget {
-  final ScheduleItemView view;
-  final WeekBoard board;
-
-  const _Contributors({required this.view, required this.board});
+  const _Titles({
+    required this.title,
+    required this.titleStyle,
+    required this.subtitle,
+    required this.subtitleColor,
+    this.tag,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final ids = {
-      ...view.secondsByPerson.keys,
-      ...view.runningLogs.map((l) => l.personId),
-    };
-    return Wrap(
-      spacing: 4,
-      runSpacing: 4,
-      children: ids.map((id) {
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: Colors.white.withAlpha(40),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.person, size: 11, color: Colors.white),
-              const SizedBox(width: 3),
-              Text(
-                board.nameOf(id) ?? '?',
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, overflow: TextOverflow.ellipsis, style: titleStyle),
+        const SizedBox(height: 2),
+        Row(
+          children: [
+            Flexible(
+              child: Text(
+                subtitle,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13, color: subtitleColor),
+              ),
+            ),
+            if (tag != null) ...[
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: subtitleColor.withAlpha(30),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  tag!,
+                  style: TextStyle(color: subtitleColor, fontSize: 11),
                 ),
               ),
             ],
-          ),
-        );
-      }).toList(),
+          ],
+        ),
+      ],
     );
   }
 }
