@@ -94,6 +94,14 @@ final budgetRepoProvider = Provider<BudgetRepository>(
   (ref) => BudgetRepository(firestore: ref.watch(firestoreProvider)),
 );
 
+final pointsRepoProvider = Provider<PointsRepository>(
+  (ref) => PointsRepository(firestore: ref.watch(firestoreProvider)),
+);
+
+final rewardRepoProvider = Provider<RewardRepository>(
+  (ref) => RewardRepository(firestore: ref.watch(firestoreProvider)),
+);
+
 /// True when the stored household is unusable: signed out, access denied
 /// (membership lost) or the household no longer exists.
 bool shouldResetSession({

@@ -55,3 +55,23 @@ final householdProvider = StreamProvider<Household?>((ref) {
   if (hid == null) return const Stream.empty();
   return ref.watch(householdRepoProvider).streamHousehold(hid);
 });
+
+/// The whole points log, newest first (balances are summed from it).
+final pointEntriesProvider = StreamProvider<List<PointEntry>>((ref) {
+  final hid = ref.watch(householdIdProvider);
+  if (hid == null) return const Stream.empty();
+  return ref.watch(pointsRepoProvider).streamEntries(hid);
+});
+
+final rewardsProvider = StreamProvider<List<Reward>>((ref) {
+  final hid = ref.watch(householdIdProvider);
+  if (hid == null) return const Stream.empty();
+  return ref.watch(rewardRepoProvider).streamRewards(hid);
+});
+
+/// Every redemption, newest first.
+final redemptionsProvider = StreamProvider<List<Redemption>>((ref) {
+  final hid = ref.watch(householdIdProvider);
+  if (hid == null) return const Stream.empty();
+  return ref.watch(rewardRepoProvider).streamRedemptions(hid);
+});

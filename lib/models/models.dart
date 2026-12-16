@@ -4,5 +4,8 @@ export 'expense.dart';
 export 'expense_template.dart';
 export 'household.dart';
 export 'member.dart';
+export 'point_entry.dart';
+export 'redemption.dart';
+export 'reward.dart';
 export 'time_log.dart';
 export 'week_item.dart';
