@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:chores/app/theme.dart';
 import 'package:chores/models/models.dart';
@@ -6,6 +7,7 @@ import 'package:chores/providers/providers.dart';
 import 'package:chores/shared/constants.dart';
 import 'package:chores/shared/widgets.dart';
 import 'package:chores/features/chores/views/chore_form_sheet.dart';
+import 'package:chores/features/profile/views/profile_page.dart';
 
 class ChoresPage extends ConsumerWidget {
   const ChoresPage({super.key});
@@ -15,51 +17,17 @@ class ChoresPage extends ConsumerWidget {
     final choresAsync = ref.watch(choresProvider);
     final householdAsync = ref.watch(householdProvider);
 
+    final code = householdAsync.value?.inviteCode;
+
     return Scaffold(
       body: Column(
         children: [
-          // ── Header with invite code ──────────────────────
           GradientHeader(
             title: 'Chores',
-            actions: [
-              householdAsync.when(
-                data: (h) => h != null
-                    ? GestureDetector(
-                        onTap: () => _showInviteCode(context, h.inviteCode),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withAlpha(40),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.share,
-                                  size: 16, color: Colors.white),
-                              const SizedBox(width: 6),
-                              Text(
-                                h.inviteCode,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 2,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-                loading: () => const SizedBox.shrink(),
-                error: (_, _) => const SizedBox.shrink(),
-              ),
-            ],
+            actions: const [_ProfileButton()],
+            bottom: code == null ? null : _InviteCard(code: code),
           ),
 
-          // ── Chore list ───────────────────────────────────
           Expanded(
             child: choresAsync.when(
               data: (chores) {
@@ -84,12 +52,7 @@ class ChoresPage extends ConsumerWidget {
                     ),
                   );
                 }
-
-                return ListView.builder(
-                  padding: const EdgeInsets.only(top: 12, bottom: 80),
-                  itemCount: chores.length,
-                  itemBuilder: (_, i) => _ChoreCard(chore: chores[i]),
-                );
+                return _ChoreGrid(chores: chores);
               },
               loading: () => const LoadingIndicator(),
               error: (e, _) => ErrorDisplay(message: e.toString()),
@@ -99,61 +62,81 @@ class ChoresPage extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'add_chore',
+        tooltip: 'Add chore',
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         onPressed: () => _openChoreForm(context),
         child: const Icon(Icons.add),
       ),
     );
   }
+}
 
-  void _openChoreForm(BuildContext context, {Chore? chore}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => ChoreFormSheet(chore: chore),
-    );
-  }
+void _openChoreForm(BuildContext context, {Chore? chore}) {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) => ChoreFormSheet(chore: chore),
+  );
+}
 
-  void _showInviteCode(BuildContext context, String code) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Invite Code',
-            style: TextStyle(color: AppColors.textPrimary)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Share this code with your partner to join your household:',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceLight,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.primary.withAlpha(100)),
-              ),
-              child: Text(
-                code,
-                style: const TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 6,
-                  color: AppColors.primary,
+/// The household's invite code with a Copy button.
+class _InviteCard extends StatelessWidget {
+  final String code;
+  const _InviteCard({required this.code});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Invite code for your household',
+                  style:
+                      TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
-              ),
+                const SizedBox(height: 2),
+                Text(
+                  code,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 4,
+                    color: AppColors.textPrimary,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child:
-                const Text('Close', style: TextStyle(color: AppColors.accent)),
+          ),
+          OutlinedButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: code));
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Invite code copied')));
+            },
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.accent,
+              side: const BorderSide(color: AppColors.accent, width: 1.5),
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+              textStyle:
+                  const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+            child: const Text('Copy'),
           ),
         ],
       ),
@@ -161,14 +144,88 @@ class ChoresPage extends ConsumerWidget {
   }
 }
 
-class _ChoreCard extends ConsumerWidget {
+/// Two columns on phones, more from 700 dp wide.
+class _ChoreGrid extends StatelessWidget {
+  final List<Chore> chores;
+  const _ChoreGrid({required this.chores});
+
+  @override
+  Widget build(BuildContext context) {
+    final n = chores.length;
+    return LayoutBuilder(builder: (context, constraints) {
+      final w = constraints.maxWidth;
+      final columns = w < 700 ? 2 : w ~/ 233; // 3 from 700 dp, then wider
+
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+            child: Text(
+              '$n ${n == 1 ? 'chore' : 'chores'}. '
+              'Tap one to edit, swipe left to delete.',
+              style: const TextStyle(
+                  fontSize: 13, color: AppColors.textSecondary),
+            ),
+          ),
+          for (var i = 0; i < n; i += columns)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              // equal heights per row, whatever the name length
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var j = i; j < i + columns; j++) ...[
+                      if (j > i) const SizedBox(width: 10),
+                      Expanded(
+                        child: j < n
+                            ? _ChoreTile(chore: chores[j])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    });
+  }
+}
+
+/// My initial in my colour; opens Profile.
+class _ProfileButton extends ConsumerWidget {
+  const _ProfileButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(currentMemberIdProvider);
+    final members = ref.watch(membersProvider).value ?? const <Member>[];
+    final name = members.where((m) => m.id == me).firstOrNull?.displayName;
+    final color = ref.watch(memberColorsProvider)[me] ?? AppColors.primary;
+    void open() => Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const ProfilePage()));
+    // excludeSemantics drops the InkWell's tap, so screen readers need it here.
+    return Semantics(
+      button: true,
+      label: 'Profile',
+      onTap: open,
+      excludeSemantics: true,
+      child: MemberAvatar(name: name ?? '', color: color, onTap: open),
+    );
+  }
+}
+
+class _ChoreTile extends ConsumerWidget {
   final Chore chore;
-  const _ChoreCard({required this.chore});
+  const _ChoreTile({required this.chore});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final color = ChoreColors.fromHex(chore.color);
     final icon = ChoreIcons.fromKey(chore.icon);
+    final radius = BorderRadius.circular(20);
 
     return Dismissible(
       key: ValueKey(chore.id),
@@ -176,10 +233,9 @@ class _ChoreCard extends ConsumerWidget {
       background: Container(
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 24),
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
         decoration: BoxDecoration(
           color: AppColors.error.withAlpha(60),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: radius,
         ),
         child: const Icon(Icons.delete_outline, color: AppColors.error),
       ),
@@ -190,42 +246,42 @@ class _ChoreCard extends ConsumerWidget {
           ref.read(choreRepoProvider).deleteChore(hid, chore.id);
         }
       },
-      child: GlassCard(
-        onTap: () {
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
-            builder: (_) => ChoreFormSheet(chore: chore),
-          );
-        },
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: color.withAlpha(40),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(icon, color: color, size: 24),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
+      child: Material(
+        color: AppColors.card,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openChoreForm(context, chore: chore),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 118),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: color.withAlpha(46),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(icon, color: color, size: 22),
+                  ),
+                  const SizedBox(height: 12),
                   Text(
                     chore.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       color: AppColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Text(
-                    '~${chore.durationEstimate} min',
+                    'About ${chore.durationEstimate} min',
                     style: const TextStyle(
                       fontSize: 13,
                       color: AppColors.textSecondary,
@@ -234,18 +290,7 @@ class _ChoreCard extends ConsumerWidget {
                 ],
               ),
             ),
-            Container(
-              width: 12,
-              height: 12,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 8),
-            const Icon(Icons.chevron_right,
-                color: AppColors.textHint, size: 20),
-          ],
+          ),
         ),
       ),
     );

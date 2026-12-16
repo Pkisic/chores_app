@@ -8,9 +8,10 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function me() { return request.auth.uid; }
     function hh(hid) { return /databases/$(database)/documents/households/$(hid); }
+    // A member who left keeps their doc (names in history) but loses access.
     function isMember(hid) {
-      return signedIn()
-        && exists(/databases/$(database)/documents/households/$(hid)/members/$(me()));
+      let m = /databases/$(database)/documents/households/$(hid)/members/$(me());
+      return signedIn() && exists(m) && get(m).data.get('left_at', null) == null;
     }
     function isCode(c) { return c is string && c.matches('^[A-HJ-NP-Z2-9]{6,10}$'); }
     function keysOnly(d, ks) { return d.keys().hasOnly(ks); }
@@ -20,6 +21,10 @@ service cloud.firestore {
     function str(v, max) { return v is string && v.size() > 0 && v.size() <= max; }
     function cents(v) { return v is int && v >= 0 && v <= 100000000; }
     function monthId(v) { return v is string && v.matches('^[0-9]{4}-(0[1-9]|1[0-2])$'); }
+    // Member colour is optional (legacy docs); when present it must be #RRGGBB.
+    function okColor(d) {
+      return !d.keys().hasAny(['color']) || (d.color is string && d.color.matches('^#[0-9A-F]{6}$'));
+    }
     function nullOr(v, max) { return v == null || (v is string && v.size() <= max); }
     function validExpense(d) {
       return keysOnly(d, ['month_id', 'title', 'amount_cents', 'status', 'due_date',
@@ -79,19 +84,24 @@ service cloud.firestore {
         allow read: if isMember(hid);
         // Join yourself: as the creator (same batch) or by presenting the invite code.
         allow create: if signedIn() && uid == me()
-          && keysOnly(request.resource.data, ['display_name', 'joined_at', 'invite_code'])
+          && keysOnly(request.resource.data, ['display_name', 'joined_at', 'invite_code', 'color'])
           && str(request.resource.data.display_name, 40)
           && request.resource.data.joined_at is timestamp
+          && okColor(request.resource.data)
           && (getAfter(hh(hid)).data.get('created_by', '') == me()
               || request.resource.data.get('invite_code', '') == get(hh(hid)).data.invite_code);
         allow update: if uid == me() && (
-          (changedOnly(['display_name']) && str(request.resource.data.display_name, 40))
-          // rejoin with the same account: set() on an existing doc, code required
-          || (keysOnly(request.resource.data, ['display_name', 'joined_at', 'invite_code'])
-              && str(request.resource.data.display_name, 40)
+          (isMember(hid) && changedOnly(['display_name', 'color'])
+              && str(request.resource.data.display_name, 40) && okColor(request.resource.data))
+          // leave (soft): only left_at, set once while still a member
+          || (isMember(hid) && changedOnly(['left_at']) && request.resource.data.left_at is timestamp)
+          // rejoin with the same account: set() on an existing doc, code required.
+          // keysOnly leaves no room for left_at, so rejoining clears it.
+          || (keysOnly(request.resource.data, ['display_name', 'joined_at', 'invite_code', 'color'])
+              && str(request.resource.data.display_name, 40) && okColor(request.resource.data)
               && request.resource.data.joined_at is timestamp
               && request.resource.data.get('invite_code', '') == get(hh(hid)).data.invite_code));
-        // no delete (no leave feature yet)
+        // no delete: leaving is a soft leave (left_at)
       }
 
       match /expenses/{id} {

@@ -27,12 +27,21 @@ class BudgetPage extends ConsumerWidget {
         children: [
           GradientHeader(
             title: 'Budget',
+            accent: AppColors.accent,
+            glowFrom: Alignment.topRight,
             actions: [
               if (hasBudget)
                 IconButton(
-                  icon: const Icon(Icons.tune, color: Colors.white),
+                  icon: const Icon(Icons.tune),
                   tooltip: 'Monthly budget',
                   onPressed: () => _openSettings(context, household),
+                  style: IconButton.styleFrom(
+                    backgroundColor: AppColors.surface,
+                    foregroundColor: AppColors.textSecondary,
+                    fixedSize: const Size(44, 44),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                  ),
                 ),
             ],
           ),

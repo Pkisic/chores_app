@@ -80,6 +80,34 @@ class ChoreColors {
   }
 }
 
+/// Colours a member can pick for themselves (stored as `members/{uid}.color`).
+class MemberColors {
+  MemberColors._();
+
+  static const List<String> options = [
+    '#FF6B6B',
+    '#4ECDC4',
+    '#45B7D1',
+    '#FFEAA7',
+    '#DDA0DD',
+    '#FF8C42',
+    '#82E0AA',
+    '#BB8FCE',
+  ];
+
+  /// Display names, same order as [options].
+  static const List<String> names = [
+    'Coral',
+    'Teal',
+    'Sky blue',
+    'Lemon',
+    'Plum',
+    'Tangerine',
+    'Emerald',
+    'Lavender',
+  ];
+}
+
 /// Weekday helpers (ISO 8601: 1=Monday … 7=Sunday).
 class Weekdays {
   Weekdays._();

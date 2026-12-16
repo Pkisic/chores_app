@@ -11,6 +11,21 @@ void main() {
     expect(DurationFormat.format(-5), '0s');
   });
 
+  test('short: minutes resolution for totals', () {
+    expect(DurationFormat.short(0), '0 min');
+    expect(DurationFormat.short(59), '<1 min');
+    expect(DurationFormat.short(34 * 60 + 59), '34 min');
+    expect(DurationFormat.short(3600), '1h 0m');
+    expect(DurationFormat.short(2 * 3600 + 10 * 60 + 5), '2h 10m');
+  });
+
+  test('clock: m:ss, then h:mm:ss past an hour', () {
+    expect(DurationFormat.clock(0), '0:00');
+    expect(DurationFormat.clock(12 * 60 + 41), '12:41');
+    expect(DurationFormat.clock(3600 + 2 * 60 + 41), '1:02:41');
+    expect(DurationFormat.clock(-3), '0:00');
+  });
+
   test('money is int cents shown with the household currency', () {
     expect(formatMoney(1234500, 'RSD'), '12.345,00 RSD');
     expect(formatMoney(-5050, 'EUR'), '-50,50 EUR');

@@ -50,15 +50,17 @@ class GlassCard extends StatelessWidget {
   }
 }
 
-/// Animated gradient header background.
-class GradientHeader extends StatelessWidget {
-  final String title;
-  final List<Widget>? actions;
+/// Header backdrop: a soft radial glow of [accent] from the [from] corner.
+class HeaderGlow extends StatelessWidget {
+  final Widget child;
+  final Color accent;
+  final Alignment from;
 
-  const GradientHeader({
+  const HeaderGlow({
     super.key,
-    required this.title,
-    this.actions,
+    required this.child,
+    this.accent = AppColors.primary,
+    this.from = Alignment.topLeft,
   });
 
   @override
@@ -66,39 +68,70 @@ class GradientHeader extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 12,
+        top: MediaQuery.of(context).padding.top + 16,
         left: 20,
         right: 20,
         bottom: 16,
       ),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            AppColors.primary,
-            AppColors.primaryDark,
-          ],
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          center: from,
+          // relative to the shorter side (height): fades out ~60% across
+          radius: 3,
+          colors: [accent.withAlpha(71), accent.withAlpha(0)],
+          stops: const [0, 0.6],
         ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          ...?actions,
-        ],
-      ),
+      child: child,
     );
   }
 }
+
+/// Screen header: big title with optional actions on the glow backdrop, and
+/// an optional [bottom] below the title row.
+class GradientHeader extends StatelessWidget {
+  final String title;
+  final List<Widget>? actions;
+  final Widget? bottom;
+  final Color accent;
+  final Alignment glowFrom;
+
+  const GradientHeader({
+    super.key,
+    required this.title,
+    this.actions,
+    this.bottom,
+    this.accent = AppColors.primary,
+    this.glowFrom = Alignment.topLeft,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final row = Row(
+      children: [
+        Expanded(child: Text(title, style: headerTitleStyle)),
+        ...?actions,
+      ],
+    );
+    return HeaderGlow(
+      accent: accent,
+      from: glowFrom,
+      child: bottom == null
+          ? row
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [row, bottom!],
+            ),
+    );
+  }
+}
+
+const headerTitleStyle = TextStyle(
+  fontSize: 26,
+  fontWeight: FontWeight.w800,
+  letterSpacing: -0.5,
+  color: AppColors.textPrimary,
+);
 
 /// Simple loading indicator.
 class LoadingIndicator extends StatelessWidget {
@@ -146,6 +179,51 @@ class ErrorDisplay extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// Rounded square with the member's initial on their colour.
+class MemberAvatar extends StatelessWidget {
+  final String name;
+  final Color color;
+  final double size;
+  final double fontSize;
+  final VoidCallback? onTap;
+
+  const MemberAvatar({
+    super.key,
+    required this.name,
+    required this.color,
+    this.size = 44,
+    this.fontSize = 18,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+    final face = SizedBox(
+      width: size,
+      height: size,
+      child: Center(
+        // dark text: every member colour is light, white would fail contrast
+        child: Text(
+          initial,
+          style: TextStyle(
+            fontSize: fontSize,
+            fontWeight: FontWeight.w800,
+            color: AppColors.background,
+          ),
+        ),
+      ),
+    );
+    // Colour lives on the Material so the InkWell's ink and focus show on top.
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(size / 3),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null ? face : InkWell(onTap: onTap, child: face),
     );
   }
 }

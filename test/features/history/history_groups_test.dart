@@ -61,4 +61,29 @@ void main() {
     expect(days.single.entries.map((e) => e.itemId),
         ['2026-W43_s2_1', '2026-W43_s1_1']);
   });
+
+  group('weekTotals', () {
+    Member member(String id, {bool left = false}) => Member(
+          id: id,
+          displayName: id,
+          joinedAt: Timestamp(0, 0),
+          leftAt: left ? Timestamp(1, 0) : null,
+        );
+
+    test('active members, plus anyone who left but logged time that week', () {
+      final totals = weekTotals(
+        [
+          log('2026-W43_s1_1', 'ana', mon, seconds: 600),
+          log('2026-W43_s2_2', 'ana', mon, seconds: 60),
+          log('2026-W43_s2_2', 'cy', mon, seconds: 120),
+          log('2026-W42_s1_1', 'bo', mon, seconds: 999), // other week
+          log('2026-W43_s1_3', 'bo', mon), // running
+        ],
+        [member('ana'), member('bo'), member('cy', left: true), member('di', left: true)],
+        '2026-W43',
+      );
+      expect(totals.map((t) => (t.$1.id, t.$2)),
+          [('ana', 660), ('bo', 0), ('cy', 120)]);
+    });
+  });
 }

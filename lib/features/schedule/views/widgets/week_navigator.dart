@@ -3,14 +3,17 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:chores/app/theme.dart';
 import 'package:chores/shared/week.dart';
+import 'package:chores/shared/widgets.dart';
 
-/// Prev / next week switcher with a "back to this week" shortcut.
+/// Schedule header: prev / next week, the week's name and dates, a "back to
+/// this week" shortcut, and an optional [footer] (the fairness bar).
 class WeekNavigator extends StatelessWidget {
   final String weekId;
   final String currentWeekId;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final VoidCallback onToday;
+  final Widget? footer;
 
   const WeekNavigator({
     super.key,
@@ -19,77 +22,101 @@ class WeekNavigator extends StatelessWidget {
     required this.onPrevious,
     required this.onNext,
     required this.onToday,
+    this.footer,
   });
 
   @override
   Widget build(BuildContext context) {
     final isCurrent = weekId == currentWeekId;
-    return Container(
-      color: AppColors.surface,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Row(
+    // ISO week ids ("2026-W43") sort as strings.
+    final title = isCurrent
+        ? 'This week'
+        : weekId.compareTo(currentWeekId) < 0
+        ? 'Past week'
+        : 'Upcoming week';
+    return HeaderGlow(
+      child: Column(
         children: [
-          IconButton(
-            icon: const Icon(Icons.chevron_left, color: AppColors.textPrimary),
-            tooltip: 'Previous week',
-            onPressed: () {
-              HapticFeedback.selectionClick();
-              onPrevious();
-            },
-          ),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  weekLabel(weekId, currentWeekId),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                isCurrent
-                    ? const Text(
-                        'This week',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
+          Row(
+            children: [
+              _NavButton(
+                icon: Icons.chevron_left,
+                tooltip: 'Previous week',
+                onPressed: onPrevious,
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    Text(title, style: headerTitleStyle),
+                    const SizedBox(height: 2),
+                    Text(
+                      weekLabel(weekId, currentWeekId),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    if (!isCurrent)
+                      TextButton(
+                        onPressed: onToday,
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.accent,
+                          minimumSize: const Size(0, 44),
                         ),
-                      )
-                    : GestureDetector(
-                        onTap: onToday,
                         child: const Text(
                           'Back to this week',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.accent,
-                            fontWeight: FontWeight.w600,
-                            decoration: TextDecoration.underline,
-                            decorationColor: AppColors.accent,
-                          ),
+                          style: TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
-              ],
-            ),
+                  ],
+                ),
+              ),
+              _NavButton(
+                icon: Icons.chevron_right,
+                tooltip: 'Next week',
+                onPressed: onNext,
+              ),
+            ],
           ),
-          IconButton(
-            icon: const Icon(Icons.chevron_right, color: AppColors.textPrimary),
-            tooltip: 'Next week',
-            onPressed: () {
-              HapticFeedback.selectionClick();
-              onNext();
-            },
-          ),
+          if (footer != null) ...[const SizedBox(height: 14), footer!],
         ],
       ),
     );
   }
 }
 
-/// e.g. `Week 43 · Oct 19 – 25`, or `Week 1 · Jan 4 – 10, 2027` when the
+class _NavButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  const _NavButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      icon: Icon(icon),
+      tooltip: tooltip,
+      onPressed: () {
+        HapticFeedback.selectionClick();
+        onPressed();
+      },
+      style: IconButton.styleFrom(
+        backgroundColor: AppColors.surface,
+        foregroundColor: AppColors.textSecondary,
+        fixedSize: const Size(44, 44),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+}
+
+/// e.g. `Week 43, Oct 19 to 25`, or `Week 1, Jan 4 to 10, 2027` when the
 /// week's Sunday falls in a different year than [currentWeekId].
 String weekLabel(String weekId, String currentWeekId) {
   final start = WeekId.startOf(weekId);
@@ -101,5 +128,5 @@ String weekLabel(String weekId, String currentWeekId) {
   final year = end.year != WeekId.dateOf(currentWeekId, 7).year
       ? ', ${end.year}'
       : '';
-  return 'Week ${WeekId.number(weekId)} · $startFmt – $endFmt$year';
+  return 'Week ${WeekId.number(weekId)}, $startFmt to $endFmt$year';
 }

@@ -77,3 +77,21 @@ List<HistoryDay> groupHistory(List<TimeLog> logs) {
     ..sort((a, b) => b.date.compareTo(a.date));
   return days;
 }
+
+/// Completed seconds per member in [weekId], in [members] order: everyone
+/// still in the household, plus anyone who left but logged time that week.
+List<(Member, int)> weekTotals(
+  List<TimeLog> logs,
+  List<Member> members,
+  String weekId,
+) {
+  final seconds = <String, int>{};
+  for (final l in logs) {
+    if (l.weekId != weekId || l.isRunning) continue;
+    seconds[l.personId] = (seconds[l.personId] ?? 0) + (l.durationSeconds ?? 0);
+  }
+  return [
+    for (final m in members)
+      if (!m.hasLeft || (seconds[m.id] ?? 0) > 0) (m, seconds[m.id] ?? 0),
+  ];
+}
