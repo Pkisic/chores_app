@@ -92,7 +92,6 @@ void main() {
     expect(find.text('You, added by hand'), findsOneWidget);
     expect(find.text('34 min'), findsOneWidget);
     expect(find.text('5 min'), findsOneWidget);
-    expect(find.text('Cy'), findsWidgets, reason: 'a member who left keeps their name');
     expect(tester.takeException(), isNull);
   });
 

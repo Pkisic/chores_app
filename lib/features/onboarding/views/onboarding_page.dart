@@ -336,6 +336,7 @@ class _ModeTabs extends StatelessWidget {
       final selected = join == value;
       return Expanded(
         child: Semantics(
+          button: true,
           selected: selected,
           child: Material(
             color: selected ? AppColors.surfaceLight : Colors.transparent,
