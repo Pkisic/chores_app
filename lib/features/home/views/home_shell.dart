@@ -36,7 +36,7 @@ class _HomeShellState extends ConsumerState<HomeShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Timers don't fire while suspended; catch a week rollover on resume.
     if (state == AppLifecycleState.resumed) {
-      ref.read(currentWeekIdProvider.notifier).refresh();
+      ref.read(todayProvider.notifier).refresh();
     }
   }
 

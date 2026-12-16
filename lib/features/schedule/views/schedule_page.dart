@@ -80,7 +80,7 @@ class _WeekView extends ConsumerWidget {
       );
     }
 
-    final today = ref.read(clockProvider)().weekday;
+    final today = ref.watch(todayProvider).weekday;
 
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 80),
