@@ -58,11 +58,9 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
     try {
       final user = await _ensureAnonymousAuth();
       final repo = ref.read(householdRepoProvider);
-      final household = await repo.createHousehold();
-
-      await repo.addMember(
-        household.id,
-        Member(id: user.uid, displayName: name, joinedAt: Timestamp.now()),
+      final household = await repo.createHousehold(
+        creator: Member(
+            id: user.uid, displayName: name, joinedAt: Timestamp.now()),
       );
 
       await ref.read(householdIdProvider.notifier).set(household.id);
@@ -97,19 +95,17 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
     try {
       final user = await _ensureAnonymousAuth();
       final repo = ref.read(householdRepoProvider);
-      final household = await repo.findByInviteCode(code);
+      final hid = await repo.joinByInviteCode(
+        code,
+        Member(id: user.uid, displayName: name, joinedAt: Timestamp.now()),
+      );
 
-      if (household == null) {
+      if (hid == null) {
         setState(() => _error = 'No household found with code "$code"');
         return;
       }
 
-      await repo.addMember(
-        household.id,
-        Member(id: user.uid, displayName: name, joinedAt: Timestamp.now()),
-      );
-
-      await ref.read(householdIdProvider.notifier).set(household.id);
+      await ref.read(householdIdProvider.notifier).set(hid);
 
       if (mounted) {
         Navigator.of(context).pushReplacementNamed('/');
@@ -176,8 +172,10 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
               // ── Name input ─────────────────────────────────
               TextField(
                 controller: _nameController,
+                maxLength: 40,
                 decoration: const InputDecoration(
                   hintText: 'Your display name',
+                  counterText: '',
                   prefixIcon: Icon(
                     Icons.person_outline,
                     color: AppColors.textHint,

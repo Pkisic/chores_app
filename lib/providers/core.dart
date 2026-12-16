@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:chores/models/models.dart';
 import 'package:chores/repositories/repositories.dart';
 
 // ═══════════════════════════════════════════════════════════════
@@ -88,3 +89,15 @@ final timeLogRepoProvider = Provider<TimeLogRepository>(
 final weekItemRepoProvider = Provider<WeekItemRepository>(
   (ref) => WeekItemRepository(firestore: ref.watch(firestoreProvider)),
 );
+
+/// True when the stored household is unusable: signed out, access denied
+/// (membership lost) or the household no longer exists.
+bool shouldResetSession({
+  required AsyncValue<bool> signedIn,
+  required AsyncValue<Household?> household,
+}) {
+  if (signedIn.hasValue && !signedIn.value!) return true;
+  final err = household.error;
+  if (err is FirebaseException && err.code == 'permission-denied') return true;
+  return household.hasValue && household.value == null;
+}
