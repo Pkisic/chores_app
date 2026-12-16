@@ -204,16 +204,15 @@ class _ProfileButton extends ConsumerWidget {
     final members = ref.watch(membersProvider).value ?? const <Member>[];
     final name = members.where((m) => m.id == me).firstOrNull?.displayName;
     final color = ref.watch(memberColorsProvider)[me] ?? AppColors.primary;
+    void open() => Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const ProfilePage()));
+    // excludeSemantics drops the InkWell's tap, so screen readers need it here.
     return Semantics(
       button: true,
       label: 'Profile',
+      onTap: open,
       excludeSemantics: true,
-      child: MemberAvatar(
-        name: name ?? '',
-        color: color,
-        onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const ProfilePage())),
-      ),
+      child: MemberAvatar(name: name ?? '', color: color, onTap: open),
     );
   }
 }

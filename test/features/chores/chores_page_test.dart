@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,5 +90,19 @@ void main() {
 
     expect(copied, 'K7MQ4P');
     expect(find.text('Invite code copied'), findsOneWidget);
+  });
+
+  testWidgets('Profile button opens Profile for a screen reader too',
+      (tester) async {
+    await pumpChores(tester);
+    final handle = tester.ensureSemantics();
+
+    final button = tester.getSemantics(find.bySemanticsLabel('Profile'));
+    expect(button.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    tester.binding.performSemanticsAction(SemanticsActionEvent(
+        type: SemanticsAction.tap, nodeId: button.id, viewId: tester.view.viewId));
+    await tester.pumpAndSettle();
+    expect(find.text('Your colour'), findsOneWidget);
+    handle.dispose();
   });
 }
