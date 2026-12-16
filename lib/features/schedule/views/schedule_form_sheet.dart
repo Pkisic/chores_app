@@ -77,10 +77,22 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
     var result = ScheduleEditResult.updatedInPlace;
     final old = widget.schedule;
     if (old != null && old.recurring) {
-      result = await repo.editRecurring(hid, old, schedule,
-          currentWeekId: currentWeek,
-          onError: (e) => messenger.showSnackBar(
-              SnackBar(content: Text('Something went wrong: $e'))));
+      void fail(Object e) => messenger.showSnackBar(
+          SnackBar(content: Text('Something went wrong: $e')));
+      try {
+        result = await repo.editRecurring(hid, old, schedule,
+            currentWeekId: currentWeek, onError: fail);
+      } catch (e) {
+        fail(e);
+        if (mounted) setState(() => _saving = false);
+        return;
+      }
+      if (result == ScheduleEditResult.notEditable) {
+        messenger.showSnackBar(const SnackBar(
+            content: Text("This entry has ended and can't be edited.")));
+        if (mounted) Navigator.pop(context);
+        return;
+      }
     } else if (old != null) {
       await repo.updateSchedule(hid, schedule);
     } else {

@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:chores/models/models.dart';
 import 'package:chores/shared/week.dart';
 
-enum ScheduleEditResult { updatedInPlace, fromThisWeek, fromNextWeek }
+enum ScheduleEditResult { updatedInPlace, fromThisWeek, fromNextWeek, notEditable }
 
 /// Repository for schedule (chore ↔ person ↔ days) CRUD.
 class ScheduleRepository {
@@ -45,7 +45,13 @@ class ScheduleRepository {
     void Function(Object error)? onError,
   }) async {
     final ref = _scheduleCol(householdId);
-    if (!old.recurring || old.fromWeekId == currentWeekId) {
+    final until = old.untilWeekId, from = old.fromWeekId;
+    // Never move an existing until later: ended entries are history.
+    if (old.recurring && until != null && until.compareTo(currentWeekId) < 0) {
+      return ScheduleEditResult.notEditable;
+    }
+    // One-off, or not started before this week: nothing to keep.
+    if (!old.recurring || (from != null && from.compareTo(currentWeekId) >= 0)) {
       final merged = updated.copyWith(
           fromWeekId: old.fromWeekId, untilWeekId: old.untilWeekId);
       ref.doc(old.id).update(merged.toJson()).then<void>((_) {}, onError: onError);
@@ -57,12 +63,16 @@ class ScheduleRepository {
     final result = hasHistory
         ? ScheduleEditResult.fromNextWeek
         : ScheduleEditResult.fromThisWeek;
-    final from = hasHistory ? WeekId.shift(currentWeekId, 1) : currentWeekId;
+    final effFrom =
+        hasHistory ? WeekId.shift(currentWeekId, 1) : currentWeekId;
     final batch = _db.batch();
-    batch.update(ref.doc(old.id), {'until_week_id': WeekId.shift(from, -1)});
-    final created = updated.copyWith(id: ref.doc().id, fromWeekId: from);
-    batch.set(ref.doc(created.id),
-        {...created.toJson(), 'from_week_id': from, 'until_week_id': null});
+    batch.update(ref.doc(old.id), {'until_week_id': WeekId.shift(effFrom, -1)});
+    final created = updated.copyWith(id: ref.doc().id, fromWeekId: effFrom);
+    batch.set(ref.doc(created.id), {
+      ...created.toJson(),
+      'from_week_id': updated.recurring ? effFrom : null,
+      'until_week_id': null,
+    });
     batch.commit().then<void>((_) {}, onError: onError);
     return result;
   }

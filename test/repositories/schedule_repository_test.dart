@@ -46,7 +46,9 @@ void main() {
     final old = await seed(from: cur);
     final r = await repo.editRecurring(hid, old, edited(old), currentWeekId: cur);
     expect(r, ScheduleEditResult.updatedInPlace);
-    expect((await all()), hasLength(1));
+    final list = await all();
+    expect(list, hasLength(1));
+    expect(list.single.choreId, 'vacuum');
   });
 
   test('past history only: new entry from this week, past weeks keep old',
@@ -79,5 +81,37 @@ void main() {
     expect(o.appliesTo(cur), isTrue);
     expect(o.appliesTo('2026-W51'), isFalse);
     expect(n.fromWeekId, '2026-W51');
+  });
+
+  test('legacy entry (no from), no records this week: fromThisWeek', () async {
+    final old = await seed();
+    final r = await repo.editRecurring(hid, old, edited(old), currentWeekId: cur);
+    expect(r, ScheduleEditResult.fromThisWeek);
+    final list = await all();
+    expect(list, hasLength(2));
+    expect(list.firstWhere((s) => s.id == old.id).untilWeekId, '2026-W49');
+  });
+
+  test('entry starting next week is edited in place, not split', () async {
+    final old = await seed(from: '2026-W51');
+    final r = await repo.editRecurring(hid, old, edited(old), currentWeekId: cur);
+    expect(r, ScheduleEditResult.updatedInPlace);
+    final s = (await all()).single;
+    expect(s.choreId, 'vacuum');
+    expect(s.fromWeekId, '2026-W51');
+    expect(s.untilWeekId, isNull);
+  });
+
+  test('ended entry is not editable and not written', () async {
+    final old = (await seed(from: '2026-W40'))
+        .copyWith(untilWeekId: '2026-W45');
+    await db.collection('households').doc(hid).collection('schedule')
+        .doc(old.id).update({'until_week_id': '2026-W45'});
+    final r = await repo.editRecurring(hid, old, edited(old), currentWeekId: cur);
+    expect(r, ScheduleEditResult.notEditable);
+    final list = await all();
+    expect(list, hasLength(1));
+    expect(list.single.choreId, 'dishes');
+    expect(list.single.untilWeekId, '2026-W45');
   });
 }
