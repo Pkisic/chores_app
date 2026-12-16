@@ -55,8 +55,13 @@ service cloud.firestore {
           && request.resource.data.joined_at is timestamp
           && (getAfter(hh(hid)).data.get('created_by', '') == me()
               || request.resource.data.get('invite_code', '') == get(hh(hid)).data.invite_code);
-        allow update: if uid == me() && changedOnly(['display_name'])
-          && str(request.resource.data.display_name, 40);
+        allow update: if uid == me() && (
+          (changedOnly(['display_name']) && str(request.resource.data.display_name, 40))
+          // rejoin with the same account: set() on an existing doc, code required
+          || (keysOnly(request.resource.data, ['display_name', 'joined_at', 'invite_code'])
+              && str(request.resource.data.display_name, 40)
+              && request.resource.data.joined_at is timestamp
+              && request.resource.data.get('invite_code', '') == get(hh(hid)).data.invite_code));
         // no delete (no leave feature yet)
       }
 

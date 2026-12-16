@@ -172,8 +172,10 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage>
               // ── Name input ─────────────────────────────────
               TextField(
                 controller: _nameController,
+                maxLength: 40,
                 decoration: const InputDecoration(
                   hintText: 'Your display name',
+                  counterText: '',
                   prefixIcon: Icon(
                     Icons.person_outline,
                     color: AppColors.textHint,

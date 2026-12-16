@@ -39,6 +39,8 @@ await t('bob cannot change invite_code', assertFails(updateDoc(doc(B,'households
 await t('bob cannot delete household', assertFails(deleteDoc(doc(B,'households','h1'))));
 await t('bob cannot rename alice', assertFails(updateDoc(doc(B,'households','h1','members','alice'),{display_name:'z'})));
 await t('unknown subcollection denied', assertFails(setDoc(doc(B,'households','h1','junk','x'),{a:1})));
+await t('existing member can rejoin with the code', assertSucceeds(setDoc(doc(B,'households','h1','members','bob'),{display_name:'B2',joined_at:Timestamp.now(),invite_code:'ABCDEF'})));
+await t('existing member with a wrong code cannot rewrite joined_at', assertFails(setDoc(doc(B,'households','h1','members','bob'),{display_name:'B',joined_at:Timestamp.now(),invite_code:'QQQQQQ'})));
 // legacy household (no created_by), member added by hand
 await env.withSecurityRulesDisabled(async (c) => {
   const d = c.firestore();
