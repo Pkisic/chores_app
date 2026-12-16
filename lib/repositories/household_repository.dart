@@ -18,27 +18,42 @@ class HouseholdRepository {
       _households.doc(id);
 
   // ── Create household ───────────────────────────────────────
-  Future<Household> createHousehold() async {
-    final code = _generateInviteCode();
-    final doc = _households.doc();
-    final household = Household(
-      id: doc.id,
-      inviteCode: code,
-      createdAt: Timestamp.now(),
-    );
-    await doc.set(household.toJson());
-    return household;
+  /// Writes household, invite and creator member in one batch. A taken code
+  /// makes the batch fail with permission-denied, so retry with a new code.
+  Future<Household> createHousehold({required Member creator}) async {
+    for (var attempt = 1;; attempt++) {
+      final doc = _households.doc();
+      final household = Household(
+        id: doc.id,
+        inviteCode: _generateInviteCode(),
+        createdAt: Timestamp.now(),
+        createdBy: creator.id,
+      );
+      final batch = _db.batch()
+        ..set(doc, household.toJson())
+        ..set(_db.collection('invites').doc(household.inviteCode),
+            {'household_id': doc.id})
+        ..set(_membersCol(doc.id).doc(creator.id), creator.toJson());
+      try {
+        await batch.commit();
+        return household;
+      } on FirebaseException catch (e) {
+        if (e.code != 'permission-denied' || attempt >= 3) rethrow;
+      }
+    }
   }
 
   // ── Join household by invite code ──────────────────────────
-  Future<Household?> findByInviteCode(String code) async {
-    final snap = await _households
-        .where('invite_code', isEqualTo: code.toUpperCase())
-        .limit(1)
-        .get();
-    if (snap.docs.isEmpty) return null;
-    final doc = snap.docs.first;
-    return Household.fromJson(doc.data(), doc.id);
+  /// Returns the household id, or null if the code is unknown.
+  Future<String?> joinByInviteCode(String code, Member member) async {
+    final c = code.trim().toUpperCase();
+    final invite = await _db.collection('invites').doc(c).get();
+    if (!invite.exists) return null;
+    final hid = invite.data()!['household_id'] as String;
+    await _membersCol(hid)
+        .doc(member.id)
+        .set({...member.toJson(), 'invite_code': c});
+    return hid;
   }
 
   // ── Stream a household ─────────────────────────────────────
@@ -52,10 +67,6 @@ class HouseholdRepository {
   // ── Members ────────────────────────────────────────────────
   CollectionReference<Map<String, dynamic>> _membersCol(String hid) =>
       _householdDoc(hid).collection('members');
-
-  Future<void> addMember(String householdId, Member member) async {
-    await _membersCol(householdId).doc(member.id).set(member.toJson());
-  }
 
   Stream<List<Member>> streamMembers(String householdId) {
     return _membersCol(householdId).snapshots().map((snap) =>

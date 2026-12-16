@@ -57,6 +57,16 @@ class _HomeShellState extends ConsumerState<HomeShell>
       return const SizedBox.shrink();
     }
 
+    final lost = shouldResetSession(
+      signedIn: ref.watch(authStateProvider).whenData((u) => u != null),
+      household: ref.watch(householdProvider),
+    );
+    if (lost) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ref.read(householdIdProvider.notifier).clear();
+      });
+    }
+
     return Scaffold(
       body: AnimatedSwitcher(
         duration: const Duration(milliseconds: 300),
