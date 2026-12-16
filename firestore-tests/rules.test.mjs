@@ -1,6 +1,6 @@
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'fs';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, writeBatch, Timestamp, query, where, limit } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, writeBatch, Timestamp, deleteField, query, where, limit } from 'firebase/firestore';
 const env = await initializeTestEnvironment({ projectId: 'demo-chores', firestore: { rules: readFileSync('../firestore.rules','utf8') } });
 const A = env.authenticatedContext('alice').firestore();
 const B = env.authenticatedContext('bob').firestore();
@@ -54,6 +54,22 @@ await t('creator member may carry a colour', assertSucceeds((async()=>{ const b 
   b.set(doc(E,'households','hc','members','eve'), {display_name:'E', joined_at: now, color:'#FF6B6B'});
   await b.commit(); })()));
 await t('joining with a bad colour denied', assertFails(setDoc(doc(A,'households','hc','members','alice'),{display_name:'A',joined_at:now,invite_code:'CCCCCC',color:'#fff'})));
+// ── leave household ──
+await t('member cannot set someone else left_at', assertFails(updateDoc(doc(B,'households','h1','members','alice'),{left_at:now})));
+await t('left_at must be a timestamp', assertFails(updateDoc(bm(B),{left_at:'now'})));
+await t('leave cannot change other fields too', assertFails(updateDoc(bm(B),{left_at:now, display_name:'Z'})));
+await t('bob leaves', assertSucceeds(updateDoc(bm(B),{left_at:now})));
+await t('left member cannot read chores', assertFails(getDocs(collection(B,'households','h1','chores'))));
+await t('left member cannot read household', assertFails(getDoc(doc(B,'households','h1'))));
+await t('left member cannot write chores', assertFails(setDoc(doc(B,'households','h1','chores','c2'),{name:'x'})));
+await t('left member cannot change colour', assertFails(updateDoc(bm(B),{color:'#BB8FCE'})));
+await t('left member cannot rejoin with a wrong code', assertFails(setDoc(bm(B),{display_name:'B',joined_at:now,invite_code:'QQQQQQ',left_at:deleteField()},{merge:true})));
+await t('left member cannot rejoin keeping left_at', assertFails(setDoc(bm(B),{display_name:'B',joined_at:now,invite_code:'ABCDEF'},{merge:true})));
+await t('alice still sees bob in members', assertSucceeds(getDoc(doc(A,'households','h1','members','bob'))));
+await t('left member rejoins with the code', assertSucceeds(setDoc(bm(B),{display_name:'B',joined_at:Timestamp.now(),invite_code:'ABCDEF',left_at:deleteField()},{merge:true})));
+await t('rejoin cleared left_at and kept colour', assertSucceeds((async()=>{ const d = (await getDoc(bm(B))).data();
+  if ('left_at' in d || d.color !== '#45B7D1') throw new Error(JSON.stringify(d)); })()));
+await t('rejoined member reads chores', assertSucceeds(getDocs(collection(B,'households','h1','chores'))));
 // legacy household (no created_by), member added by hand
 await env.withSecurityRulesDisabled(async (c) => {
   const d = c.firestore();

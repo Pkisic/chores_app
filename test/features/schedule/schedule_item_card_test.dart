@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,5 +63,48 @@ void main() {
     expect(await pumpAndSwipe(tester, 'Delete'), 1);
     expect(find.text('Dishes'), findsOneWidget,
         reason: 'card stays until the parent rebuilds without it');
+  });
+
+  testWidgets('an assignee who left shows Left next to the name',
+      (tester) async {
+    final view = ScheduleItemView(
+      slot: slot(assignedPersonId: 'cy'),
+      schedule: const ChoreSchedule(
+          id: 's1', choreId: 'c1', personId: 'cy', days: [1], recurring: true),
+      chore: const Chore(
+          id: 'c1',
+          name: 'Dishes',
+          color: '#FF6B6B',
+          icon: 'cleaning_services',
+          durationEstimate: 10),
+      status: WeekItemStatus.open,
+      completedBy: null,
+      loggedSeconds: 0,
+      secondsByPerson: const {},
+      runningLogs: const [],
+      logs: const [],
+    );
+    final cy = Member(
+        id: 'cy',
+        displayName: 'Cy',
+        joinedAt: Timestamp(1, 0),
+        leftAt: Timestamp(2, 0));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [currentMemberIdProvider.overrideWithValue('ana')],
+      child: MaterialApp(
+        home: Scaffold(
+          body: ScheduleItemCard(
+            view: view,
+            board: WeekBoard(
+                weekId: '2026-W43', days: const {}, members: {'cy': cy}),
+            onEdit: () {},
+            onDelete: () {},
+          ),
+        ),
+      ),
+    ));
+
+    expect(find.text('Cy'), findsOneWidget);
+    expect(find.text('Left'), findsOneWidget);
   });
 }

@@ -46,6 +46,43 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     Navigator.of(context).pop();
   }
 
+  Future<void> _leave() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const Text('Leave household?'),
+        content: const Text(
+            "You'll lose access until you rejoin with the invite code. Your history stays."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('Leave',
+                style: TextStyle(color: AppColors.primaryLight)),
+          ),
+        ],
+      ),
+    );
+    final hid = ref.read(householdIdProvider);
+    final me = ref.read(currentMemberIdProvider);
+    if (ok != true || !mounted || hid == null || me == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    ref
+        .read(householdRepoProvider)
+        .leaveHousehold(hid, me, ref.read(clockProvider)())
+        .then<void>((_) {}, onError: (Object e) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not leave: $e')));
+    });
+    final session = ref.read(householdIdProvider.notifier);
+    Navigator.of(context).pop();
+    // HomeShell sees no household and routes to onboarding.
+    await session.clear();
+  }
+
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(currentMemberIdProvider);
@@ -90,7 +127,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               child: membersAsync.when(
                 loading: () => const LoadingIndicator(),
                 error: (e, _) => ErrorDisplay(message: e.toString()),
-                data: (members) => _body(members, me),
+                data: (members) =>
+                    _body(members.where((m) => !m.hasLeft).toList(), me),
               ),
             ),
             Padding(
@@ -118,6 +156,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     );
   }
 
+  /// [members] are the active ones; people who left free their colour.
   Widget _body(List<Member> members, String? me) {
     final hexes = memberColorHexes(members);
     final self = members.where((m) => m.id == me).firstOrNull;
@@ -239,6 +278,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   ],
                 ),
               ],
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: _leave,
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 44),
+                  foregroundColor: AppColors.primaryLight,
+                ),
+                child: const Text('Leave household',
+                    style:
+                        TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              ),
             ],
           ),
         ),

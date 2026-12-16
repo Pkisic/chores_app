@@ -28,6 +28,12 @@ void main() {
         {'display_name': 'Ana', 'joined_at': Timestamp(1, 0), 'color': '#FF6B6B'});
     await member('bo').set(
         {'display_name': 'Bo', 'joined_at': Timestamp(2, 0), 'color': '#4ECDC4'});
+    await member('cy').set({
+      'display_name': 'Cy',
+      'joined_at': Timestamp(3, 0),
+      'color': '#45B7D1',
+      'left_at': Timestamp(4, 0),
+    });
   });
 
   Future<void> pumpProfile(WidgetTester tester) async {
@@ -61,6 +67,7 @@ void main() {
     expect(find.text('Profile'), findsOneWidget);
     expect(find.text('Ana (you)'), findsOneWidget);
     expect(find.text('Bo'), findsOneWidget);
+    expect(find.text('Cy'), findsNothing, reason: 'Cy left');
     expect(
         find.text('Faded colours are already used by someone in your household.'),
         findsOneWidget);
@@ -77,7 +84,7 @@ void main() {
     await pumpProfile(tester);
 
     await tester.enterText(find.byType(TextField), 'Ana B');
-    await tester.tap(find.bySemanticsLabel('Sky blue'));
+    await tester.tap(find.bySemanticsLabel('Sky blue')); // free: Cy left
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
 
@@ -85,5 +92,32 @@ void main() {
     expect(d['display_name'], 'Ana B');
     expect(d['color'], '#45B7D1');
     expect(find.text('open'), findsOneWidget, reason: 'page closed');
+  });
+
+  testWidgets('Leave asks first, then leaves and clears the household',
+      (tester) async {
+    await pumpProfile(tester);
+
+    await tester.ensureVisible(find.text('Leave household'));
+    await tester.tap(find.text('Leave household'));
+    await tester.pumpAndSettle();
+    expect(find.text('Leave household?'), findsOneWidget);
+    expect(
+        find.text(
+            "You'll lose access until you rejoin with the invite code. Your history stays."),
+        findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect((await member('ana').get()).data()!['left_at'], isNull);
+
+    await tester.tap(find.text('Leave household'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Leave'));
+    await tester.pumpAndSettle();
+
+    expect((await member('ana').get()).data()!['left_at'], isA<Timestamp>());
+    expect(prefs.getString('household_id'), isNull);
+    expect(find.text('open'), findsOneWidget, reason: 'profile closed');
   });
 }

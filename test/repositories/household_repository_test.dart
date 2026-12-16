@@ -69,15 +69,37 @@ void main() {
     expect((await memberDoc('old', 'cy').get()).data()!['color'], '#45B7D1');
   });
 
-  test('rejoining keeps my colour', () async {
+  test('leaveHousehold sets left_at', () async {
+    final h = await repo.createHousehold(creator: ana);
+
+    await repo.leaveHousehold(h.id, 'ana', DateTime(2026, 12, 16, 10));
+
+    final d = (await memberDoc(h.id, 'ana').get()).data()!;
+    expect((d['left_at'] as Timestamp).toDate(), DateTime(2026, 12, 16, 10));
+  });
+
+  test('rejoining after leaving clears left_at and keeps my colour', () async {
     final h = await repo.createHousehold(creator: ana);
     final bob = Member(id: 'bob', displayName: 'Bob', joinedAt: Timestamp.now());
     await repo.joinByInviteCode(h.inviteCode, bob);
     await memberDoc(h.id, 'bob').update({'color': '#BB8FCE'});
+    await repo.leaveHousehold(h.id, 'bob', DateTime(2026, 12, 16));
 
     await repo.joinByInviteCode(h.inviteCode, bob);
 
-    expect((await memberDoc(h.id, 'bob').get()).data()!['color'], '#BB8FCE');
+    final d = (await memberDoc(h.id, 'bob').get()).data()!;
+    expect(d['color'], '#BB8FCE');
+    expect(d.containsKey('left_at'), isFalse);
+  });
+
+  test("a member who left doesn't block their colour for joiners", () async {
+    final h = await repo.createHousehold(creator: ana); // coral
+    await repo.leaveHousehold(h.id, 'ana', DateTime(2026, 12, 16));
+
+    await repo.joinByInviteCode(h.inviteCode,
+        Member(id: 'bob', displayName: 'Bob', joinedAt: Timestamp.now()));
+
+    expect((await memberDoc(h.id, 'bob').get()).data()!['color'], '#FF6B6B');
   });
 
   test('updateProfile writes name and colour', () async {

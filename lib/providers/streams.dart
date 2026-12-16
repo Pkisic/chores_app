@@ -15,6 +15,14 @@ final membersProvider = StreamProvider<List<Member>>((ref) {
   return ref.watch(householdRepoProvider).streamMembers(hid);
 });
 
+/// Members who haven't left: for pickers and fairness. Name lookups keep
+/// using [membersProvider] so history still shows people who left.
+final activeMembersProvider = Provider<AsyncValue<List<Member>>>((ref) {
+  return ref
+      .watch(membersProvider)
+      .whenData((ms) => ms.where((m) => !m.hasLeft).toList());
+});
+
 /// Colour per member id (explicit or the join-order default).
 final memberColorsProvider = Provider<Map<String, Color>>((ref) {
   return memberColors(ref.watch(membersProvider).value ?? const []);

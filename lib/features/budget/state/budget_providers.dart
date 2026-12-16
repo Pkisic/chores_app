@@ -97,7 +97,7 @@ final budgetMonthProvider =
       household: household.requireValue!,
       templates: templates.requireValue,
       expenses: expenses.requireValue,
-      memberCount: members.requireValue.length,
+      memberCount: members.requireValue.where((m) => !m.hasLeft).length,
     ),
   );
 });

@@ -120,7 +120,7 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
   @override
   Widget build(BuildContext context) {
     final choresAsync = ref.watch(choresProvider);
-    final membersAsync = ref.watch(membersProvider);
+    final membersAsync = ref.watch(activeMembersProvider);
 
     return Container(
       decoration: const BoxDecoration(

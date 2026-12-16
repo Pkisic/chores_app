@@ -56,14 +56,19 @@ class HouseholdRepository {
     if (!invite.exists) return null;
     final hid = invite.data()!['household_id'] as String;
     final me = _membersCol(hid).doc(member.id);
-    await me.set({...member.toJson(), 'invite_code': c}, SetOptions(merge: true));
+    await me.set({
+      ...member.toJson(),
+      'invite_code': c,
+      'left_at': FieldValue.delete(),
+    }, SetOptions(merge: true));
 
     final members = (await _membersCol(hid).get())
         .docs
         .map((d) => Member.fromJson(d.data(), d.id))
         .toList();
     if (members.any((m) => m.id == member.id && m.color != null)) return hid;
-    final others = members.where((m) => m.id != member.id).toList();
+    final others =
+        members.where((m) => m.id != member.id && !m.hasLeft).toList();
     // shortcut: two people joining at once can get the same colour; they can change it in Profile.
     await me.update({'color': firstFreeColor(memberColorHexes(others).values)});
     return hid;
@@ -74,6 +79,10 @@ class HouseholdRepository {
       _membersCol(hid)
           .doc(uid)
           .update({'display_name': displayName, 'color': color});
+
+  /// Soft leave: the member doc stays (names in history), rules drop access.
+  Future<void> leaveHousehold(String hid, String uid, DateTime now) =>
+      _membersCol(hid).doc(uid).update({'left_at': Timestamp.fromDate(now)});
 
   // ── Stream a household ─────────────────────────────────────
   Stream<Household?> streamHousehold(String householdId) {

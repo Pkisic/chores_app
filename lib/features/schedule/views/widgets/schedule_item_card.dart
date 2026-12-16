@@ -54,7 +54,8 @@ class ScheduleItemCard extends ConsumerWidget {
     }
 
     Future<void> addTime() async {
-      final members = board.members.values.toList();
+      final members =
+          board.members.values.where((m) => !m.hasLeft).toList();
       final entry = await AddTimeDialog.show(
         context,
         chore: view.chore,
@@ -224,6 +225,15 @@ class ScheduleItemCard extends ConsumerWidget {
                                     ),
                                   ),
                                 ),
+                                if (board.members[view.slot.assignedPersonId]
+                                        ?.hasLeft ??
+                                    false) ...[
+                                  const SizedBox(width: 4),
+                                  const _Tag(
+                                    label: 'Left',
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ],
                                 const SizedBox(width: 8),
                                 Flexible(
                                   flex: 2,
