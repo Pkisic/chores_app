@@ -178,17 +178,11 @@ class _ProfileButton extends ConsumerWidget {
       button: true,
       label: 'Profile',
       excludeSemantics: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(44 / 3),
+      child: MemberAvatar(
+        name: name ?? '',
+        color: color,
         onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const ProfilePage())),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(44 / 3),
-            border: Border.all(color: Colors.white, width: 2),
-          ),
-          child: MemberAvatar(name: name ?? '', color: color),
-        ),
       ),
     );
   }
