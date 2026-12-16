@@ -46,8 +46,9 @@ class ScheduleItemCard extends ConsumerWidget {
         await action();
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('Something went wrong: $e')));
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text('Something went wrong: $e')));
         }
       }
     }
@@ -61,11 +62,13 @@ class ScheduleItemCard extends ConsumerWidget {
         initialPersonId: me ?? view.slot.assignedPersonId,
       );
       if (entry == null) return;
-      await run(() => controller.addManual(
-            view.slot,
-            personId: entry.personId,
-            seconds: entry.seconds,
-          ));
+      await run(
+        () => controller.addManual(
+          view.slot,
+          personId: entry.personId,
+          seconds: entry.seconds,
+        ),
+      );
     }
 
     void onTap() {
@@ -93,11 +96,53 @@ class ScheduleItemCard extends ConsumerWidget {
         ),
         child: const Icon(Icons.delete_outline, color: AppColors.error),
       ),
-      onDismissed: (_) => onDelete(),
+      // Never dismisses itself: onDelete removes the entry, the stream drops
+      // the card (and a failed write brings it back). Awaiting the write here
+      // would hang the swipe offline.
+      confirmDismiss: (_) async {
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: const Text(
+              'Delete schedule?',
+              style: TextStyle(color: AppColors.textPrimary),
+            ),
+            content: Text(
+              'Remove "${view.chore.name}" from every week? '
+              'Its logged time stays in History.',
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text(
+                  'Delete',
+                  style: TextStyle(color: AppColors.error),
+                ),
+              ),
+            ],
+          ),
+        );
+        if (ok == true) onDelete();
+        return false;
+      },
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
         decoration: BoxDecoration(
-          color: highlighted ? accent.withAlpha(45) : AppColors.card.withAlpha(200),
+          color: highlighted
+              ? accent.withAlpha(45)
+              : AppColors.card.withAlpha(200),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: highlighted ? accent : color.withAlpha(60),
@@ -105,7 +150,9 @@ class ScheduleItemCard extends ConsumerWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: highlighted ? accent.withAlpha(70) : Colors.black.withAlpha(40),
+              color: highlighted
+                  ? accent.withAlpha(70)
+                  : Colors.black.withAlpha(40),
               blurRadius: highlighted ? 12 : 8,
               offset: const Offset(0, 4),
             ),
@@ -160,13 +207,21 @@ class ScheduleItemCard extends ConsumerWidget {
                             const SizedBox(height: 2),
                             Row(
                               children: [
-                                Icon(Icons.person_outline, size: 13, color: subColor),
+                                Icon(
+                                  Icons.person_outline,
+                                  size: 13,
+                                  color: subColor,
+                                ),
                                 const SizedBox(width: 3),
                                 Flexible(
                                   child: Text(
-                                    board.nameOf(view.slot.assignedPersonId) ?? '—',
+                                    board.nameOf(view.slot.assignedPersonId) ??
+                                        '—',
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 12, color: subColor),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: subColor,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -203,7 +258,9 @@ class ScheduleItemCard extends ConsumerWidget {
                         icon: Icon(
                           Icons.edit_outlined,
                           size: 18,
-                          color: highlighted ? Colors.white70 : AppColors.textHint,
+                          color: highlighted
+                              ? Colors.white70
+                              : AppColors.textHint,
                         ),
                         tooltip: 'Edit schedule',
                         onPressed: onEdit,
@@ -223,7 +280,9 @@ class ScheduleItemCard extends ConsumerWidget {
                           onTap: () => SessionsSheet.show(context, view),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 4, vertical: 6),
+                              horizontal: 4,
+                              vertical: 6,
+                            ),
                             child: Row(
                               children: [
                                 Icon(
@@ -243,14 +302,19 @@ class ScheduleItemCard extends ConsumerWidget {
                                   ),
                                 ),
                                 const SizedBox(width: 2),
-                                const Icon(Icons.expand_more,
-                                    size: 16, color: Colors.white70),
+                                const Icon(
+                                  Icons.expand_more,
+                                  size: 16,
+                                  color: Colors.white70,
+                                ),
                               ],
                             ),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Expanded(child: _Contributors(view: view, board: board)),
+                        Expanded(
+                          child: _Contributors(view: view, board: board),
+                        ),
                         ..._actions(
                           mineRunning: mineRunning,
                           onRun: run,
@@ -290,13 +354,18 @@ class ScheduleItemCard extends ConsumerWidget {
           size: 30,
         ),
         tooltip: mineRunning ? 'Pause' : 'Start my timer',
-        onPressed: () => onRun(() => mineRunning
-            ? controller.pause(view.slot)
-            : controller.start(view.slot)),
+        onPressed: () => onRun(
+          () => mineRunning
+              ? controller.pause(view.slot)
+              : controller.start(view.slot),
+        ),
       ),
       IconButton(
-        icon: const Icon(Icons.check_circle_rounded,
-            color: AppColors.success, size: 30),
+        icon: const Icon(
+          Icons.check_circle_rounded,
+          color: AppColors.success,
+          size: 30,
+        ),
         tooltip: 'Stop & Complete',
         onPressed: () => onRun(() => controller.complete(view.slot)),
       ),
@@ -350,7 +419,9 @@ class _ChoreIcon extends StatelessWidget {
             : color.withAlpha(highlighted ? 110 : 35),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: highlighted ? (done ? AppColors.success : color) : Colors.transparent,
+          color: highlighted
+              ? (done ? AppColors.success : color)
+              : Colors.transparent,
           width: 1.5,
         ),
       ),

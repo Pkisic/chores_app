@@ -5,6 +5,7 @@ import 'package:chores/models/models.dart';
 import 'package:chores/providers/providers.dart';
 import 'package:chores/shared/week.dart';
 import 'package:chores/shared/widgets.dart';
+import 'package:chores/features/schedule/state/timer_controller.dart';
 import 'package:chores/features/schedule/state/week_board.dart';
 import 'package:chores/features/schedule/state/week_providers.dart';
 import 'package:chores/features/schedule/views/schedule_form_sheet.dart';
@@ -114,7 +115,7 @@ class _WeekView extends ConsumerWidget {
                     weekId: board.weekId,
                     schedule: view.schedule,
                   ),
-                  onDelete: () => _deleteSchedule(ref, view.schedule),
+                  onDelete: () => _deleteSchedule(context, ref, view.schedule),
                 ),
               ),
             const Divider(indent: 20, endIndent: 20),
@@ -124,11 +125,17 @@ class _WeekView extends ConsumerWidget {
     );
   }
 
-  void _deleteSchedule(WidgetRef ref, ChoreSchedule schedule) {
-    final hid = ref.read(householdIdProvider);
-    if (hid != null) {
-      ref.read(scheduleRepoProvider).deleteSchedule(hid, schedule.id);
-    }
+  // Not awaited: the write only resolves on server ack, which never comes
+  // offline. Firestore updates the local stream at once and rolls it back on
+  // rejection, so the card disappears/reappears by itself.
+  void _deleteSchedule(
+      BuildContext context, WidgetRef ref, ChoreSchedule schedule) {
+    final messenger = ScaffoldMessenger.of(context);
+    ref.read(timerControllerProvider).deleteSchedule(schedule.id).then<void>(
+      (_) {},
+      onError: (Object e) => messenger
+          .showSnackBar(SnackBar(content: Text("Couldn't delete: $e"))),
+    );
   }
 }
 
