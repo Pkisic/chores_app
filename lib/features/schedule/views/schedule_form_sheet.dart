@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:chores/app/theme.dart';
 import 'package:chores/models/models.dart';
 import 'package:chores/providers/providers.dart';
+import 'package:chores/features/schedule/state/week_providers.dart';
+import 'package:chores/repositories/repositories.dart';
 import 'package:chores/shared/constants.dart';
 import 'package:chores/shared/week.dart';
 import 'package:chores/features/schedule/views/widgets/week_navigator.dart';
@@ -62,6 +64,7 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
     });
 
     final repo = ref.read(scheduleRepoProvider);
+    final currentWeek = ref.read(currentWeekIdProvider);
     final schedule = ChoreSchedule(
       id: widget.schedule?.id ?? '',
       choreId: _selectedChoreId!,
@@ -69,17 +72,48 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
       days: _selectedDays.toList()..sort(),
       recurring: _recurring,
       weekId: _recurring ? null : _weekId,
+      fromWeekId: _recurring ? currentWeek : null,
     );
 
-    // Don't await the server ack: offline it never arrives. Firestore applies
-    // the write locally at once.
     final messenger = ScaffoldMessenger.of(context);
-    final write = _isEditing
-        ? repo.updateSchedule(hid, schedule)
-        : repo.addSchedule(hid, schedule);
-    unawaited(write.then<void>((_) {}, onError: (Object e) {
-      messenger.showSnackBar(SnackBar(content: Text("Couldn't save: $e")));
-    }));
+    var result = ScheduleEditResult.updatedInPlace;
+    final old = widget.schedule;
+    if (old != null && old.recurring) {
+      void fail(Object e) => messenger.showSnackBar(
+          SnackBar(content: Text('Something went wrong: $e')));
+      try {
+        result = await repo.editRecurring(hid, old, schedule,
+            currentWeekId: currentWeek, onError: fail);
+      } catch (e) {
+        fail(e);
+        if (mounted) setState(() => _saving = false);
+        return;
+      }
+      if (result == ScheduleEditResult.notEditable) {
+        final ending = old.untilWeekId == currentWeek;
+        messenger.showSnackBar(SnackBar(
+            content: Text(ending
+                ? "This entry already changes from next week. Edit next week's entry instead."
+                : "This entry has ended and can't be edited.")));
+        if (mounted) Navigator.pop(context);
+        return;
+      }
+    } else {
+      // Don't await the server ack: offline it never arrives. Firestore
+      // applies the write locally at once.
+      final write = old != null
+          ? repo.updateSchedule(hid, schedule)
+          : repo.addSchedule(hid, schedule);
+      unawaited(write.then<void>((_) {}, onError: (Object e) {
+        messenger.showSnackBar(SnackBar(content: Text("Couldn't save: $e")));
+      }));
+    }
+
+    if (result == ScheduleEditResult.fromNextWeek) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text(
+              "Changes apply from next week, this week's progress stays as it is.")));
+    }
     if (mounted) Navigator.pop(context);
   }
 
