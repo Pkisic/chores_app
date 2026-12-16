@@ -42,7 +42,7 @@ class WeekNavigator extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  weekRangeLabel(weekId),
+                  weekLabel(weekId, currentWeekId),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -89,13 +89,17 @@ class WeekNavigator extends StatelessWidget {
   }
 }
 
-/// e.g. `Week 43 · Oct 19 – 25` or `Week 1 · Dec 29 – Jan 4`.
-String weekRangeLabel(String weekId) {
+/// e.g. `Week 43 · Oct 19 – 25`, or `Week 1 · Jan 4 – 10, 2027` when the
+/// week's Sunday falls in a different year than [currentWeekId].
+String weekLabel(String weekId, String currentWeekId) {
   final start = WeekId.startOf(weekId);
   final end = WeekId.dateOf(weekId, 7);
   final startFmt = DateFormat('MMM d').format(start);
   final endFmt = start.month == end.month
       ? DateFormat('d').format(end)
       : DateFormat('MMM d').format(end);
-  return 'Week ${WeekId.number(weekId)} · $startFmt – $endFmt';
+  final year = end.year != WeekId.dateOf(currentWeekId, 7).year
+      ? ', ${end.year}'
+      : '';
+  return 'Week ${WeekId.number(weekId)} · $startFmt – $endFmt$year';
 }

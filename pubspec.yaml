@@ -27,7 +27,6 @@ dependencies:
   shared_preferences: ^2.5.5
 
   # Utilities
-  uuid: ^4.6.0
 
 dev_dependencies:
   flutter_test:
