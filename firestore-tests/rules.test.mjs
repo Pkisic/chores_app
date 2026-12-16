@@ -81,6 +81,10 @@ await t('negative budget denied', assertFails(updateDoc(doc(B,'households','h1')
 await t('double budget denied', assertFails(updateDoc(doc(B,'households','h1'),{budget_monthly_cents:1.5})));
 await t('bad currency denied', assertFails(updateDoc(doc(B,'households','h1'),{currency:'RSDD'})));
 await t('bad budget_start_month denied', assertFails(updateDoc(doc(B,'households','h1'),{budget_start_month:'nope'})));
+await t('member cannot add an unknown field to the household', assertFails(updateDoc(doc(B,'households','h1'),{junk:'x'})));
+await t('too large budget denied', assertFails(updateDoc(doc(B,'households','h1'),{budget_monthly_cents:100000001})));
+await t('expense with extra key denied', assertFails(setDoc(ex(B,'e5'), exp({extra:1}))));
+await t('template bad end_month denied', assertFails(setDoc(tp(B,'t3'), tpl({end_month:'2026-00'}))));
 await t('budget update still cannot change invite_code', assertFails(updateDoc(doc(B,'households','h1'),{budget_monthly_cents:5, invite_code:'BBBBBB'})));
 await t('alice revokes invite', assertSucceeds(deleteDoc(doc(A,'invites','ABCDEF'))));
 await t('eve cannot delete invites', assertFails(deleteDoc(doc(E,'invites','ZZZZZZ'))));
