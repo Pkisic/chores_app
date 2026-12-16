@@ -114,4 +114,19 @@ void main() {
     expect(list.single.choreId, 'dishes');
     expect(list.single.untilWeekId, '2026-W45');
   });
+
+  test('old row of a next-week split is not editable again', () async {
+    final old = await seed(from: '2026-W40');
+    await db.collection('households').doc(hid).collection('time_logs').add(
+        {'schedule_id': old.id, 'week_id': cur});
+    await repo.editRecurring(hid, old, edited(old), currentWeekId: cur);
+    final closed = (await all()).firstWhere((s) => s.id == old.id);
+    expect(closed.untilWeekId, cur);
+    final r = await repo.editRecurring(hid, closed, closed.copyWith(days: [3]),
+        currentWeekId: cur);
+    expect(r, ScheduleEditResult.notEditable);
+    final list = await all();
+    expect(list, hasLength(2));
+    expect(list.firstWhere((s) => s.id == old.id).days, [1, 4]);
+  });
 }

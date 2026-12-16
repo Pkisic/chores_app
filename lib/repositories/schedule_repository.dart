@@ -46,8 +46,8 @@ class ScheduleRepository {
   }) async {
     final ref = _scheduleCol(householdId);
     final until = old.untilWeekId, from = old.fromWeekId;
-    // Never move an existing until later: ended entries are history.
-    if (old.recurring && until != null && until.compareTo(currentWeekId) < 0) {
+    // Never move an existing until later: ended or ending entries are history.
+    if (old.recurring && until != null && until.compareTo(currentWeekId) <= 0) {
       return ScheduleEditResult.notEditable;
     }
     // One-off, or not started before this week: nothing to keep.

@@ -88,8 +88,11 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
         return;
       }
       if (result == ScheduleEditResult.notEditable) {
-        messenger.showSnackBar(const SnackBar(
-            content: Text("This entry has ended and can't be edited.")));
+        final ending = old.untilWeekId == currentWeek;
+        messenger.showSnackBar(SnackBar(
+            content: Text(ending
+                ? "This entry already changes from next week. Edit next week's entry instead."
+                : "This entry has ended and can't be edited.")));
         if (mounted) Navigator.pop(context);
         return;
       }
