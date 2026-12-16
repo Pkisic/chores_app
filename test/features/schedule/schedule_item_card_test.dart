@@ -60,5 +60,7 @@ void main() {
 
   testWidgets('Delete calls onDelete once', (tester) async {
     expect(await pumpAndSwipe(tester, 'Delete'), 1);
+    expect(find.text('Dishes'), findsOneWidget,
+        reason: 'card stays until the parent rebuilds without it');
   });
 }

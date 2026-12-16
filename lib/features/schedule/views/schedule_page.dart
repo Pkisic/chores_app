@@ -125,16 +125,17 @@ class _WeekView extends ConsumerWidget {
     );
   }
 
-  Future<void> _deleteSchedule(
-      BuildContext context, WidgetRef ref, ChoreSchedule schedule) async {
-    try {
-      await ref.read(timerControllerProvider).deleteSchedule(schedule.id);
-    } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text("Couldn't delete: $e")));
-      }
-    }
+  // Not awaited: the write only resolves on server ack, which never comes
+  // offline. Firestore updates the local stream at once and rolls it back on
+  // rejection, so the card disappears/reappears by itself.
+  void _deleteSchedule(
+      BuildContext context, WidgetRef ref, ChoreSchedule schedule) {
+    final messenger = ScaffoldMessenger.of(context);
+    ref.read(timerControllerProvider).deleteSchedule(schedule.id).then<void>(
+      (_) {},
+      onError: (Object e) => messenger
+          .showSnackBar(SnackBar(content: Text("Couldn't delete: $e"))),
+    );
   }
 }
 
