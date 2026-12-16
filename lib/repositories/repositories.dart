@@ -1,3 +1,4 @@
+export 'budget_repository.dart';
 export 'chore_repository.dart';
 export 'household_repository.dart';
 export 'schedule_repository.dart';
