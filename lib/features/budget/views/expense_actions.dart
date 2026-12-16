@@ -12,14 +12,21 @@ import 'package:chores/features/budget/views/expense_form_sheet.dart';
 /// a failure shows a snackbar.
 void writeInBackground(BuildContext context, Future<void> write) {
   final messenger = ScaffoldMessenger.of(context);
-  write.then<void>((_) {}, onError: (Object e) {
-    messenger.showSnackBar(SnackBar(content: Text('Could not save: $e')));
-  });
+  write.then<void>(
+    (_) {},
+    onError: (Object e) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not save: $e')));
+    },
+  );
 }
 
 /// Mark paid / unpaid, edit or delete one expense.
 void showExpenseActions(
-    BuildContext context, WidgetRef ref, Expense expense, String currency) {
+  BuildContext context,
+  WidgetRef ref,
+  Expense expense,
+  String currency,
+) {
   showModalBottomSheet<void>(
     context: context,
     backgroundColor: AppColors.surface,
@@ -28,17 +35,24 @@ void showExpenseActions(
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            title: Text(expense.title,
-                style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w600)),
-            subtitle: Text(formatMoney(expense.amountCents, currency),
-                style: const TextStyle(color: AppColors.textSecondary)),
+            title: Text(
+              expense.title,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: Text(
+              formatMoney(expense.amountCents, currency),
+              style: const TextStyle(color: AppColors.textSecondary),
+            ),
           ),
           if (!expense.isPaid)
             ListTile(
-              leading: const Icon(Icons.check_circle_outline,
-                  color: AppColors.accent),
+              leading: const Icon(
+                Icons.check_circle_outline,
+                color: AppColors.accent,
+              ),
               title: const Text('Mark paid'),
               onTap: () {
                 Navigator.pop(sheet);
@@ -54,12 +68,16 @@ void showExpenseActions(
                 final hid = ref.read(householdIdProvider);
                 if (hid == null) return;
                 writeInBackground(
-                    context, ref.read(budgetRepoProvider).markUnpaid(hid, expense));
+                  context,
+                  ref.read(budgetRepoProvider).markUnpaid(hid, expense),
+                );
               },
             ),
           ListTile(
-            leading: const Icon(Icons.edit_outlined,
-                color: AppColors.textSecondary),
+            leading: const Icon(
+              Icons.edit_outlined,
+              color: AppColors.textSecondary,
+            ),
             title: const Text('Edit'),
             onTap: () {
               Navigator.pop(sheet);
@@ -73,7 +91,10 @@ void showExpenseActions(
           ),
           ListTile(
             leading: const Icon(Icons.delete_outline, color: AppColors.error),
-            title: const Text('Delete', style: TextStyle(color: AppColors.error)),
+            title: const Text(
+              'Delete',
+              style: TextStyle(color: AppColors.error),
+            ),
             onTap: () {
               Navigator.pop(sheet);
               _confirmDelete(context, ref, expense);
@@ -88,7 +109,10 @@ void showExpenseActions(
 /// Asks for the actual amount (prefilled with the estimate) and the paid
 /// date (today by default).
 Future<void> showMarkPaid(
-    BuildContext context, WidgetRef ref, Expense expense) async {
+  BuildContext context,
+  WidgetRef ref,
+  Expense expense,
+) async {
   final paid = await showDialog<(int, DateTime)>(
     context: context,
     builder: (_) =>
@@ -99,7 +123,8 @@ Future<void> showMarkPaid(
   if (hid == null) return;
   writeInBackground(
     context,
-    ref.read(budgetRepoProvider)
+    ref
+        .read(budgetRepoProvider)
         .markPaid(hid, expense, amountCents: paid.$1, paidDate: paid.$2),
   );
 }
@@ -116,7 +141,8 @@ class _MarkPaidDialog extends StatefulWidget {
 
 class _MarkPaidDialogState extends State<_MarkPaidDialog> {
   late final _amount = TextEditingController(
-      text: (widget.expense.amountCents / 100).toStringAsFixed(2));
+    text: (widget.expense.amountCents / 100).toStringAsFixed(2),
+  );
   late DateTime _date = widget.today;
   String? _error;
 
@@ -149,26 +175,31 @@ class _MarkPaidDialogState extends State<_MarkPaidDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppColors.surface,
-      title: Text('Pay ${widget.expense.title}',
-          style: const TextStyle(color: AppColors.textPrimary)),
+      title: Text(
+        'Pay ${widget.expense.title}',
+        style: const TextStyle(color: AppColors.textPrimary),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
             controller: _amount,
             autofocus: true,
-            keyboardType:
-                const TextInputType.numberWithOptions(decimal: true),
-            decoration:
-                InputDecoration(labelText: 'Amount paid', errorText: _error),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: 'Amount paid',
+              errorText: _error,
+            ),
             style: const TextStyle(color: AppColors.textPrimary),
             onSubmitted: (_) => _submit(),
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.event, color: AppColors.textSecondary),
-            title: Text('Paid on ${DateFormat('MMM d, y').format(_date)}',
-                style: const TextStyle(color: AppColors.textPrimary)),
+            title: Text(
+              'Paid on ${DateFormat('MMM d, y').format(_date)}',
+              style: const TextStyle(color: AppColors.textPrimary),
+            ),
             onTap: _pickDate,
           ),
         ],
@@ -176,8 +207,10 @@ class _MarkPaidDialogState extends State<_MarkPaidDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel',
-              style: TextStyle(color: AppColors.textSecondary)),
+          child: const Text(
+            'Cancel',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
         ),
         FilledButton(onPressed: _submit, child: const Text('Mark paid')),
       ],
@@ -187,20 +220,27 @@ class _MarkPaidDialogState extends State<_MarkPaidDialog> {
 
 /// For a monthly bill: true = this and future months, false = only this
 /// month, null = cancelled.
-Future<bool?> askRecurringScope(BuildContext context,
-    {required String title, required String message}) {
+Future<bool?> askRecurringScope(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) {
   return showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
       backgroundColor: AppColors.surface,
       title: Text(title, style: const TextStyle(color: AppColors.textPrimary)),
-      content: Text(message,
-          style: const TextStyle(color: AppColors.textSecondary)),
+      content: Text(
+        message,
+        style: const TextStyle(color: AppColors.textSecondary),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialog),
-          child: const Text('Cancel',
-              style: TextStyle(color: AppColors.textSecondary)),
+          child: const Text(
+            'Cancel',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
         ),
         TextButton(
           onPressed: () => Navigator.pop(dialog, false),
@@ -216,31 +256,44 @@ Future<bool?> askRecurringScope(BuildContext context,
 }
 
 Future<void> _confirmDelete(
-    BuildContext context, WidgetRef ref, Expense expense) async {
+  BuildContext context,
+  WidgetRef ref,
+  Expense expense,
+) async {
   final bool? future;
   if (expense.templateId != null) {
-    future = await askRecurringScope(context,
-        title: 'Delete expense?',
-        message: '"${expense.title}" repeats every month.');
+    future = await askRecurringScope(
+      context,
+      title: 'Delete expense?',
+      message: '"${expense.title}" repeats every month.',
+    );
   } else {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
         backgroundColor: AppColors.surface,
-        title: const Text('Delete expense?',
-            style: TextStyle(color: AppColors.textPrimary)),
-        content: Text('Remove "${expense.title}"? This cannot be undone.',
-            style: const TextStyle(color: AppColors.textSecondary)),
+        title: const Text(
+          'Delete expense?',
+          style: TextStyle(color: AppColors.textPrimary),
+        ),
+        content: Text(
+          'Remove "${expense.title}"? This cannot be undone.',
+          style: const TextStyle(color: AppColors.textSecondary),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel',
-                style: TextStyle(color: AppColors.textSecondary)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child:
-                const Text('Delete', style: TextStyle(color: AppColors.error)),
+            child: const Text(
+              'Delete',
+              style: TextStyle(color: AppColors.error),
+            ),
           ),
         ],
       ),
@@ -259,7 +312,10 @@ Future<void> _confirmDelete(
   final batch = ref.read(firestoreProvider).batch();
   await repo.skip(hid, expense, batch: batch);
   await repo.endTemplate(
-      hid, expense.templateId!, MonthId.shift(expense.monthId, -1),
-      batch: batch);
+    hid,
+    expense.templateId!,
+    MonthId.shift(expense.monthId, -1),
+    batch: batch,
+  );
   if (context.mounted) writeInBackground(context, batch.commit());
 }

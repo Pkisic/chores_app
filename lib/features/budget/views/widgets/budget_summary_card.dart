@@ -5,22 +5,32 @@ import 'package:chores/shared/widgets.dart';
 import 'package:chores/features/budget/state/budget_month.dart';
 
 /// Available amount, a paid / projected / budget bar, carry-over and each
-/// member's share.
+/// member's share. With no budget yet ([onSetBudget] set) it shows the
+/// month's expenses instead, so the budget can be based on them.
 class BudgetSummaryCard extends StatelessWidget {
   final BudgetMonth month;
   final String currency;
+  final VoidCallback? onSetBudget;
 
-  const BudgetSummaryCard(
-      {super.key, required this.month, required this.currency});
+  const BudgetSummaryCard({
+    super.key,
+    required this.month,
+    required this.currency,
+    this.onSetBudget,
+  });
 
   String _money(int cents) => formatMoney(cents, currency);
 
   @override
   Widget build(BuildContext context) {
     final m = month;
-    final total = [m.budgetCents, m.projectedCents, 1].reduce(
-        (a, b) => a > b ? a : b); // bar scale; 1 avoids dividing by zero
+    final total = [
+      m.budgetCents,
+      m.projectedCents,
+      1,
+    ].reduce((a, b) => a > b ? a : b); // bar scale; 1 avoids dividing by zero
     final carry = m.carryOverCents;
+    final noBudget = onSetBudget != null;
 
     return Column(
       children: [
@@ -29,16 +39,17 @@ class BudgetSummaryCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Left to spend this month',
-                  style: TextStyle(
-                      color: AppColors.textSecondary, fontSize: 13)),
+              Text(
+                noBudget ? 'Expenses this month' : 'Left to spend this month',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              ),
               const SizedBox(height: 4),
               Text(
-                _money(m.availableCents),
+                _money(noBudget ? m.projectedCents : m.availableCents),
                 style: TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.w700,
-                  color: m.availableCents < 0
+                  color: !noBudget && m.availableCents < 0
                       ? AppColors.primary
                       : AppColors.accent,
                 ),
@@ -72,7 +83,7 @@ class BudgetSummaryCard extends StatelessWidget {
                 children: [
                   _Legend('Paid', _money(m.paidCents)),
                   _Legend('Projected', _money(m.projectedCents)),
-                  _Legend('Budget', _money(m.budgetCents)),
+                  if (!noBudget) _Legend('Budget', _money(m.budgetCents)),
                 ],
               ),
             ],
@@ -83,17 +94,33 @@ class BudgetSummaryCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: _SmallCard(
-                  label: 'From last months',
-                  value: carry >= 0 ? '+${_money(carry)}' : _money(carry),
-                  color: carry >= 0 ? AppColors.accent : AppColors.primary,
+              if (noBudget)
+                Expanded(
+                  child: GlassCard(
+                    margin: const EdgeInsets.all(6),
+                    padding: const EdgeInsets.all(8),
+                    child: SizedBox(
+                      height: 44,
+                      child: TextButton(
+                        onPressed: onSetBudget,
+                        child: const Text('Set monthly budget'),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                Expanded(
+                  child: _SmallCard(
+                    label: 'From last months',
+                    value: carry >= 0 ? '+${_money(carry)}' : _money(carry),
+                    color: carry >= 0 ? AppColors.accent : AppColors.primary,
+                  ),
                 ),
-              ),
               Expanded(
                 child: _SmallCard(
                   label: 'Each of you',
-                  value: '${_money(m.shareProjectedCents)} · '
+                  value:
+                      '${_money(m.shareProjectedCents)} · '
                       'paid ${_money(m.sharePaidCents)}',
                   color: AppColors.textPrimary,
                 ),
@@ -113,17 +140,24 @@ class _Legend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text.rich(TextSpan(children: [
+    return Text.rich(
       TextSpan(
-          text: '$label ',
-          style: const TextStyle(color: AppColors.textHint, fontSize: 12)),
-      TextSpan(
-          text: value,
-          style: const TextStyle(
+        children: [
+          TextSpan(
+            text: '$label ',
+            style: const TextStyle(color: AppColors.textHint, fontSize: 12),
+          ),
+          TextSpan(
+            text: value,
+            style: const TextStyle(
               color: AppColors.textSecondary,
               fontSize: 12,
-              fontWeight: FontWeight.w600)),
-    ]));
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -131,8 +165,11 @@ class _SmallCard extends StatelessWidget {
   final String label;
   final String value;
   final Color color;
-  const _SmallCard(
-      {required this.label, required this.value, required this.color});
+  const _SmallCard({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -142,13 +179,22 @@ class _SmallCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label,
-              style:
-                  const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+          Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text(value,
-              style: TextStyle(
-                  color: color, fontSize: 15, fontWeight: FontWeight.w700)),
+          Text(
+            value,
+            style: TextStyle(
+              color: color,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );

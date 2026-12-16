@@ -28,9 +28,11 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
     super.initState();
     final cents = widget.household?.budgetMonthlyCents;
     _amount = TextEditingController(
-        text: cents == null ? '' : (cents / 100).toStringAsFixed(2));
-    _currency =
-        TextEditingController(text: widget.household?.currency ?? 'RSD');
+      text: cents == null ? '' : (cents / 100).toStringAsFixed(2),
+    );
+    _currency = TextEditingController(
+      text: widget.household?.currency ?? 'RSD',
+    );
   }
 
   @override
@@ -44,19 +46,25 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
     final cents = parseCents(_amount.text);
     final currency = _currency.text.trim().toUpperCase();
     if (cents == null || currency.length != 3) {
-      setState(() => _error = cents == null
-          ? 'Enter an amount, e.g. 180000'
-          : 'Currency is a 3-letter code, e.g. RSD');
+      setState(
+        () => _error = cents == null
+            ? 'Enter an amount, e.g. 180000'
+            : 'Currency is a 3-letter code, e.g. RSD',
+      );
       return;
     }
     final hid = ref.read(householdIdProvider);
     if (hid == null) return;
     writeInBackground(
       context,
-      ref.read(budgetRepoProvider).setBudget(hid,
-          monthlyCents: cents,
-          currency: currency,
-          startMonth: ref.read(currentMonthIdProvider)),
+      ref
+          .read(budgetRepoProvider)
+          .setBudget(
+            hid,
+            monthlyCents: cents,
+            currency: currency,
+            startMonth: ref.read(currentMonthIdProvider),
+          ),
     );
     Navigator.pop(context);
   }
@@ -99,8 +107,9 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
                 child: TextField(
                   controller: _amount,
                   autofocus: true,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(hintText: 'Amount'),
                   style: const TextStyle(color: AppColors.textPrimary),
                 ),
@@ -132,8 +141,10 @@ class _BudgetSettingsSheetState extends ConsumerState<BudgetSettingsSheet> {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text('Save',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              child: const Text(
+                'Save',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
             ),
           ),
           const SizedBox(height: 8),

@@ -84,6 +84,30 @@ void main() {
     expect(find.text('~${formatMoney(320000, 'RSD')}'), findsWidgets);
   });
 
+  testWidgets('without a budget, expenses come first', (tester) async {
+    await db.collection('households').doc(hid).update({
+      'budget_monthly_cents': null,
+      'budget_start_month': null,
+    });
+    await pumpPage(tester);
+
+    // The bills and the add button are there before any budget is set.
+    expect(find.byTooltip('Add expense'), findsOneWidget);
+    expect(find.text('Rent'), findsOneWidget);
+    expect(find.text('Expenses this month'), findsOneWidget);
+    expect(find.text(formatMoney(9820000, 'RSD')), findsOneWidget);
+    expect(find.text('Left to spend this month'), findsNothing);
+    expect(
+      find.textContaining(
+          '${formatMoney(4910000, 'RSD')} · paid ${formatMoney(4750000, 'RSD')}'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Set monthly budget'));
+    await tester.pumpAndSettle();
+    expect(find.text('Monthly budget'), findsWidgets);
+  });
+
   testWidgets('Pay on an overdue bill marks it paid', (tester) async {
     await pumpPage(tester);
 
