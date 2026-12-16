@@ -90,6 +90,10 @@ final weekItemRepoProvider = Provider<WeekItemRepository>(
   (ref) => WeekItemRepository(firestore: ref.watch(firestoreProvider)),
 );
 
+final budgetRepoProvider = Provider<BudgetRepository>(
+  (ref) => BudgetRepository(firestore: ref.watch(firestoreProvider)),
+);
+
 /// True when the stored household is unusable: signed out, access denied
 /// (membership lost) or the household no longer exists.
 bool shouldResetSession({
