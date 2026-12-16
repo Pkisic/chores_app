@@ -65,11 +65,14 @@ class TimerController {
     final hid = _householdId;
     final me = _memberId;
     final logs = _ref.read(timeLogRepoProvider);
-    final mine = await _myRunningOn(slot);
+    // Everyone's running session on this item, not just mine: done cards have
+    // no stop button, so a leftover session would run invisibly.
+    final running =
+        (await logs.getItemLogs(hid, slot.itemId)).where((l) => l.isRunning);
 
     final now = _now();
     final batch = _ref.read(firestoreProvider).batch();
-    for (final log in mine) {
+    for (final log in running) {
       await logs.closeSession(hid, log, now, batch: batch);
     }
     await _ref
