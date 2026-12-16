@@ -22,6 +22,7 @@ ScheduleItemView itemView({
   String? completedBy,
   Map<String, int> byPerson = const {},
   List<TimeLog> running = const [],
+  bool repeatable = false,
 }) => ScheduleItemView(
   slot: slot(assignedPersonId: assignee),
   schedule: ChoreSchedule(
@@ -31,12 +32,13 @@ ScheduleItemView itemView({
     days: const [1],
     recurring: true,
   ),
-  chore: const Chore(
+  chore: Chore(
     id: 'c1',
     name: 'Dishes',
     color: '#FF6B6B',
     icon: 'cleaning_services',
     durationEstimate: 10,
+    repeatable: repeatable,
   ),
   status: status,
   completedBy: completedBy,
@@ -74,6 +76,10 @@ final members = {
 class FakeController extends TimerController {
   FakeController(super.ref);
   final completed = <ScheduleSlot>[];
+  final started = <ScheduleSlot>[];
+
+  @override
+  Future<void> start(ScheduleSlot slot) async => started.add(slot);
 
   @override
   Future<void> complete(ScheduleSlot slot) async => completed.add(slot);
@@ -194,7 +200,10 @@ void main() {
     expect(find.text('Done'), findsOneWidget);
     final done = tester.widget<FilledButton>(find.byType(FilledButton));
     expect(done.style?.backgroundColor?.resolve(const {}), Colors.white);
-    expect(done.style?.foregroundColor?.resolve(const {}), AppColors.background);
+    expect(
+      done.style?.foregroundColor?.resolve(const {}),
+      AppColors.background,
+    );
 
     final card = tester.widget<Container>(
       find.byKey(const Key('running-card')),
@@ -242,6 +251,21 @@ void main() {
     expect(sub.style?.color, bob);
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     expect(find.byTooltip('Start timer for Dishes'), findsNothing);
+    expect(find.byTooltip('Start Dishes again'), findsNothing);
+  });
+
+  testWidgets('done and repeatable: the timer can start again', (tester) async {
+    await pumpCard(
+      tester,
+      itemView(
+        status: WeekItemStatus.done,
+        completedBy: 'ana',
+        repeatable: true,
+      ),
+    );
+    await tester.tap(find.byTooltip('Start Dishes again'));
+    await tester.pump();
+    expect(controller.started, hasLength(1));
   });
 
   testWidgets('done with points: +N in the earner colour, not the completer', (
@@ -276,8 +300,9 @@ void main() {
     expect(plus.style?.color, ana);
   });
 
-  testWidgets('paused card with time can be completed without a timer',
-      (tester) async {
+  testWidgets('paused card with time can be completed without a timer', (
+    tester,
+  ) async {
     await pumpCard(tester, itemView(byPerson: {'ana': 300}));
     expect(find.text('You, est. 10 min · 5 min so far'), findsOneWidget);
     final done = find.byTooltip('Done');
@@ -294,8 +319,9 @@ void main() {
     expect(controller.completed, hasLength(2));
   });
 
-  testWidgets('an open card without time has no Done but the menu completes',
-      (tester) async {
+  testWidgets('an open card without time has no Done but the menu completes', (
+    tester,
+  ) async {
     await pumpCard(tester, itemView());
     expect(find.byTooltip('Done'), findsNothing);
     await tester.tap(find.byTooltip('More'));

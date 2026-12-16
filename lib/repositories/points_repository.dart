@@ -54,7 +54,7 @@ class PointsRepository {
     required WriteBatch batch,
   }) => batch.delete(_points(householdId).doc(PointEntry.itemDocId(itemId)));
 
-  /// "Did it again". 0-point chores write nothing.
+  /// A repeat completion of a done item. 0-point chores write nothing.
   Future<void> addExtra(
     String householdId, {
     required String personId,
