@@ -68,6 +68,15 @@ class TimeLogRepository {
     return snap.docs.map((d) => TimeLog.fromJson(d.data(), d.id)).toList();
   }
 
+  // ── All logs of one schedule entry (every week/day) ────────
+  Future<List<TimeLog>> getScheduleLogs(
+      String householdId, String scheduleId) async {
+    final snap = await _logsCol(householdId)
+        .where('schedule_id', isEqualTo: scheduleId)
+        .get();
+    return snap.docs.map((d) => TimeLog.fromJson(d.data(), d.id)).toList();
+  }
+
   // ── Edit a closed log's duration ───────────────────────────
   // `duration_seconds` is authoritative; `started_at`/`ended_at` keep the
   // real wall-clock span for reference.

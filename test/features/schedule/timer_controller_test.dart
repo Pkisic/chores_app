@@ -65,6 +65,18 @@ void main() {
     expect(await item(slot()), isNull, reason: 'item docs are lazy');
   });
 
+  test('complete by one member closes the other member\'s running session',
+      () async {
+    await controllerFor('ana').start(slot());
+    advance(60);
+    await controllerFor('bo').complete(slot());
+
+    final all = await logs();
+    expect(all.every((l) => !l.isRunning), isTrue);
+    expect(all.singleWhere((l) => l.personId == 'ana').durationSeconds, 60);
+    expect((await item(slot()))!.isDone, isTrue);
+  });
+
   test('starting the same item twice is a no-op', () async {
     final ana = controllerFor('ana');
     await ana.start(slot());
@@ -207,5 +219,31 @@ void main() {
       expect(await logs(), isEmpty);
       expect(await item(slot()), isNull);
     });
+  });
+
+  test('deleteSchedule closes running sessions and removes the entry',
+      () async {
+    await db.doc('households/$hid/schedule/s1').set({
+      'chore_id': 'c1',
+      'person_id': 'ana',
+      'days': [1],
+      'recurring': true,
+      'week_id': null,
+    });
+    await controllerFor('ana').start(slot());
+    await controllerFor('bob').start(slot());
+    await controllerFor('bob').start(slot(scheduleId: 's2'));
+    advance(60);
+
+    await controllerFor('ana').deleteSchedule('s1');
+
+    expect((await db.doc('households/$hid/schedule/s1').get()).exists, isFalse);
+    final byPerson = {
+      for (final l in await logs()) '${l.personId}/${l.scheduleId}': l
+    };
+    expect(byPerson['ana/s1']!.isRunning, isFalse);
+    expect(byPerson['ana/s1']!.durationSeconds, 60);
+    expect(byPerson['bob/s1']!.isRunning, isFalse);
+    expect(byPerson['bob/s2']!.isRunning, isTrue, reason: 'other entry');
   });
 }
