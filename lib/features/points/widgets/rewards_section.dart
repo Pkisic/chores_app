@@ -115,8 +115,9 @@ class RewardsSection extends ConsumerWidget {
     final ok = await confirmDelete(context,
         title: 'Delete reward?',
         message: 'Remove "${r.title}"? Open redemptions keep it.');
+    if (!ok || !context.mounted) return;
     final hid = ref.read(householdIdProvider);
-    if (!ok || hid == null || !context.mounted) return;
+    if (hid == null) return;
     writeOrSnack(context, ref.read(rewardRepoProvider).deleteReward(hid, r.id));
   }
 
@@ -148,9 +149,10 @@ class RewardsSection extends ConsumerWidget {
               ),
             ),
           );
+    if (forId == null || !context.mounted) return;
     final hid = ref.read(householdIdProvider);
     final me = ref.read(currentMemberIdProvider);
-    if (forId == null || hid == null || me == null || !context.mounted) return;
+    if (hid == null || me == null) return;
     writeOrSnack(
       context,
       ref.read(rewardRepoProvider).redeem(hid,

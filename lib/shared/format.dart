@@ -58,3 +58,9 @@ int? parseCents(String input) {
 
 /// Points copy: `1 pt` / `N pts`.
 String formatPts(int points) => points == 1 ? '1 pt' : '$points pts';
+
+/// `point` / `points` for [points] (by size, so −1 is `point` too).
+String pointWord(int points) => points.abs() == 1 ? 'point' : 'points';
+
+/// Points copy in full: `1 point` / `N points`.
+String formatPoints(int points) => '$points ${pointWord(points)}';

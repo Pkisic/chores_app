@@ -7,6 +7,7 @@ import 'package:chores/app/theme.dart';
 import 'package:chores/models/models.dart';
 import 'package:chores/providers/providers.dart';
 import 'package:chores/shared/constants.dart';
+import 'package:chores/shared/format.dart';
 import 'package:chores/shared/widgets.dart';
 import 'package:chores/features/chores/views/chore_form_sheet.dart';
 import 'package:chores/features/profile/views/profile_page.dart';
@@ -285,7 +286,7 @@ class _ChoreTile extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    chore.points == 1 ? '1 pt' : '${chore.points} pts',
+                    formatPts(chore.points),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -336,9 +337,7 @@ class _ChoreTile extends ConsumerWidget {
           SnackBar(content: Text('Something went wrong: $e')));
     }));
     messenger.showSnackBar(SnackBar(
-        content: Text(chore.points == 1
-            ? '+1 point'
-            : '+${chore.points} points')));
+        content: Text('+${formatPoints(chore.points)}')));
   }
 
   Future<bool?> _confirmDelete(BuildContext context) {

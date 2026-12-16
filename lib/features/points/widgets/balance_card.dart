@@ -4,6 +4,7 @@ import 'package:chores/app/theme.dart';
 import 'package:chores/features/points/state/balances.dart';
 import 'package:chores/features/points/widgets/section_card.dart';
 import 'package:chores/providers/providers.dart';
+import 'package:chores/shared/format.dart';
 
 /// My points balance, in my colour. Can be negative after an undo.
 class BalanceCard extends ConsumerWidget {
@@ -28,7 +29,7 @@ class BalanceCard extends ConsumerWidget {
                   fontSize: 44, fontWeight: FontWeight.w800, color: color),
             ),
             const SizedBox(width: 8),
-            Text(balance.abs() == 1 ? 'point' : 'points',
+            Text(pointWord(balance),
                 style: sectionHintStyle.copyWith(fontSize: 15)),
           ],
         ),

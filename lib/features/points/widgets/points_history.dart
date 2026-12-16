@@ -5,6 +5,7 @@ import 'package:chores/app/theme.dart';
 import 'package:chores/features/points/widgets/section_card.dart';
 import 'package:chores/models/models.dart';
 import 'package:chores/providers/providers.dart';
+import 'package:chores/shared/format.dart';
 
 /// Everyone's last 30 earnings, newest first, in the earner's colour. I can
 /// delete my own Did-it-again entries; item entries only go by reopening.
@@ -73,9 +74,10 @@ class PointsHistory extends ConsumerWidget {
     final ok = await confirmDelete(context,
         title: 'Delete entry?',
         message: 'Remove "${e.choreName}" (+${e.points})? '
-            'You lose ${e.points == 1 ? '1 point' : '${e.points} points'}.');
+            'You lose ${formatPoints(e.points)}.');
+    if (!ok || !context.mounted) return;
     final hid = ref.read(householdIdProvider);
-    if (!ok || hid == null || !context.mounted) return;
+    if (hid == null) return;
     writeOrSnack(context, ref.read(pointsRepoProvider).deleteExtra(hid, e.id));
   }
 }
