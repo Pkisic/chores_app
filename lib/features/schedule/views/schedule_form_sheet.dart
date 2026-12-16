@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:chores/app/theme.dart';
@@ -53,11 +55,11 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
       return;
     }
 
+    final hid = ref.read(householdIdProvider);
+    if (hid == null) return;
     setState(() {
       _saving = true;
     });
-    final hid = ref.read(householdIdProvider);
-    if (hid == null) return;
 
     final repo = ref.read(scheduleRepoProvider);
     final schedule = ChoreSchedule(
@@ -69,12 +71,15 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
       weekId: _recurring ? null : _weekId,
     );
 
-    if (_isEditing) {
-      await repo.updateSchedule(hid, schedule);
-    } else {
-      await repo.addSchedule(hid, schedule);
-    }
-
+    // Don't await the server ack: offline it never arrives. Firestore applies
+    // the write locally at once.
+    final messenger = ScaffoldMessenger.of(context);
+    final write = _isEditing
+        ? repo.updateSchedule(hid, schedule)
+        : repo.addSchedule(hid, schedule);
+    unawaited(write.then<void>((_) {}, onError: (Object e) {
+      messenger.showSnackBar(SnackBar(content: Text("Couldn't save: $e")));
+    }));
     if (mounted) Navigator.pop(context);
   }
 
