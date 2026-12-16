@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:chores/app/theme.dart';
@@ -55,11 +57,11 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
       return;
     }
 
+    final hid = ref.read(householdIdProvider);
+    if (hid == null) return;
     setState(() {
       _saving = true;
     });
-    final hid = ref.read(householdIdProvider);
-    if (hid == null) return;
 
     final repo = ref.read(scheduleRepoProvider);
     final currentWeek = ref.read(currentWeekIdProvider);
@@ -96,10 +98,15 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
         if (mounted) Navigator.pop(context);
         return;
       }
-    } else if (old != null) {
-      await repo.updateSchedule(hid, schedule);
     } else {
-      await repo.addSchedule(hid, schedule);
+      // Don't await the server ack: offline it never arrives. Firestore
+      // applies the write locally at once.
+      final write = old != null
+          ? repo.updateSchedule(hid, schedule)
+          : repo.addSchedule(hid, schedule);
+      unawaited(write.then<void>((_) {}, onError: (Object e) {
+        messenger.showSnackBar(SnackBar(content: Text("Couldn't save: $e")));
+      }));
     }
 
     if (result == ScheduleEditResult.fromNextWeek) {
