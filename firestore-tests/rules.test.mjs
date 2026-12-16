@@ -58,7 +58,11 @@ await t('joining with a bad colour denied', assertFails(setDoc(doc(A,'households
 await t('member cannot set someone else left_at', assertFails(updateDoc(doc(B,'households','h1','members','alice'),{left_at:now})));
 await t('left_at must be a timestamp', assertFails(updateDoc(bm(B),{left_at:'now'})));
 await t('leave cannot change other fields too', assertFails(updateDoc(bm(B),{left_at:now, display_name:'Z'})));
-await t('bob leaves', assertSucceeds(updateDoc(bm(B),{left_at:now})));
+await setDoc(doc(B,'households','h1','time_logs','run1'),{person_id:'bob', ended_at:null, started_at:now});
+await t('bob leaves and closes his running timer in one batch', assertSucceeds((async()=>{ const b = writeBatch(B);
+  b.update(doc(B,'households','h1','time_logs','run1'),{ended_at:now, duration_seconds:60});
+  b.update(bm(B),{left_at:now});
+  await b.commit(); })()));
 await t('left member cannot read chores', assertFails(getDocs(collection(B,'households','h1','chores'))));
 await t('left member cannot read household', assertFails(getDoc(doc(B,'households','h1'))));
 await t('left member cannot write chores', assertFails(setDoc(doc(B,'households','h1','chores','c2'),{name:'x'})));

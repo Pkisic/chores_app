@@ -78,6 +78,33 @@ void main() {
     expect((d['left_at'] as Timestamp).toDate(), DateTime(2026, 12, 16, 10));
   });
 
+  test('leaving closes my running timers, not anyone else\'s', () async {
+    final h = await repo.createHousehold(creator: ana);
+    final logs =
+        db.collection('households').doc(h.id).collection('time_logs');
+    Map<String, dynamic> log(String person) => {
+          'item_id': 'i1',
+          'week_id': '2026-W51',
+          'schedule_id': 's1',
+          'day': 3,
+          'chore_id': 'c1',
+          'person_id': person,
+          'source': 'timer',
+          'started_at': Timestamp.fromDate(DateTime(2026, 12, 16, 9, 50)),
+          'ended_at': null,
+          'duration_seconds': null,
+        };
+    await logs.doc('mine').set(log('ana'));
+    await logs.doc('bobs').set(log('bob'));
+
+    await repo.leaveHousehold(h.id, 'ana', DateTime(2026, 12, 16, 10));
+
+    final mine = (await logs.doc('mine').get()).data()!;
+    expect((mine['ended_at'] as Timestamp).toDate(), DateTime(2026, 12, 16, 10));
+    expect(mine['duration_seconds'], 600);
+    expect((await logs.doc('bobs').get()).data()!['ended_at'], isNull);
+  });
+
   test('rejoining after leaving clears left_at and keeps my colour', () async {
     final h = await repo.createHousehold(creator: ana);
     final bob = Member(id: 'bob', displayName: 'Bob', joinedAt: Timestamp.now());

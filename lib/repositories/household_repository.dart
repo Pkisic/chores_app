@@ -84,8 +84,25 @@ class HouseholdRepository {
           .update({'display_name': displayName, 'color': color});
 
   /// Soft leave: the member doc stays (names in history), rules drop access.
-  Future<void> leaveHousehold(String hid, String uid, DateTime now) =>
-      _membersCol(hid).doc(uid).update({'left_at': Timestamp.fromDate(now)});
+  /// My running timers close in the same batch, while I can still write them.
+  Future<void> leaveHousehold(String hid, String uid, DateTime now) async {
+    final at = Timestamp.fromDate(now);
+    final running = await _householdDoc(hid)
+        .collection('time_logs')
+        .where('person_id', isEqualTo: uid)
+        .where('ended_at', isNull: true)
+        .get();
+    final batch = _db.batch();
+    for (final d in running.docs) {
+      // same shape as TimeLogRepository.closeSession
+      batch.update(d.reference, {
+        'ended_at': at,
+        'duration_seconds': TimeLog.fromJson(d.data(), d.id).secondsAt(now),
+      });
+    }
+    batch.update(_membersCol(hid).doc(uid), {'left_at': at});
+    await batch.commit();
+  }
 
   // ── Stream a household ─────────────────────────────────────
   Stream<Household?> streamHousehold(String householdId) {
