@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:chores/app/theme.dart';
 import 'package:chores/models/models.dart';
-import 'package:chores/providers/providers.dart';
 import 'package:chores/shared/week.dart';
 import 'package:chores/shared/widgets.dart';
 import 'package:chores/features/schedule/state/timer_controller.dart';
