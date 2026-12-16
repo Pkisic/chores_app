@@ -55,6 +55,7 @@ class SchedulePage extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'add_schedule',
+        tooltip: 'Add to schedule',
         onPressed: () => openScheduleForm(context, weekId: weekId),
         child: const Icon(Icons.add),
       ),
