@@ -140,7 +140,17 @@ await t('entry with an unknown key denied', assertFails(setDoc(pt(B,'item_i1'), 
 await t('item-shaped entry under an auto id denied', assertFails(setDoc(pt(B,'x1'), item())));
 await t('delete of a missing item entry allowed', assertSucceeds(deleteDoc(pt(B,'item_x'))));
 await t('member creates own extra', assertSucceeds(setDoc(pt(B,'ex1'), extra())));
-await t('extra for someone else denied', assertFails(setDoc(pt(B,'ex2'), extra({person_id:'alice'}))));
+await t('extra for another active member allowed', assertSucceeds(setDoc(pt(B,'ex2'), extra({person_id:'alice'}))));
+await t('extra for a non-member denied', assertFails(setDoc(pt(B,'ex3'), extra({person_id:'eve'}))));
+await t('Add time on a done repeatable item credits the partner in one batch', assertSucceeds((async()=>{
+  const slotKeys = {week_id:'2026-W51', schedule_id:'s1', chore_id:'c1', day:2, assigned_person_id:'alice'};
+  const wi = doc(A,'households','h1','week_items','2026-W51_s1_2');
+  await setDoc(wi, {...slotKeys, status:'done', completed_at:now, completed_by:'alice'});
+  const b = writeBatch(A);
+  b.set(doc(collection(A,'households','h1','time_logs')), {item_id:'2026-W51_s1_2', week_id:'2026-W51', schedule_id:'s1', day:2, chore_id:'c1', person_id:'bob', source:'manual', started_at:now, ended_at:now, duration_seconds:1200});
+  b.set(wi, {...slotKeys, status:'done', completed_at:now, completed_by:'bob'}, {merge:true});
+  b.set(doc(pts(A)), extra({person_id:'bob'}));
+  await b.commit(); })()));
 await t('extra with item keys denied', assertFails(setDoc(pt(B,'ex2'), extra({item_id:'i1'}))));
 await t('extra under an item_ id denied', assertFails(setDoc(pt(B,'item_i9'), extra())));
 await t('extra cannot be updated', assertFails(setDoc(pt(B,'ex1'), extra({points:9}))));
