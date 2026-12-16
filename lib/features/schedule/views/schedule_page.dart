@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:chores/app/theme.dart';
 import 'package:chores/models/models.dart';
-import 'package:chores/providers/providers.dart';
 import 'package:chores/shared/week.dart';
 import 'package:chores/shared/widgets.dart';
 import 'package:chores/features/schedule/state/timer_controller.dart';
@@ -10,6 +9,7 @@ import 'package:chores/features/schedule/state/week_board.dart';
 import 'package:chores/features/schedule/state/week_providers.dart';
 import 'package:chores/features/schedule/views/schedule_form_sheet.dart';
 import 'package:chores/features/schedule/views/widgets/day_header.dart';
+import 'package:chores/features/schedule/views/widgets/running_elsewhere_banner.dart';
 import 'package:chores/features/schedule/views/widgets/schedule_item_card.dart';
 import 'package:chores/features/schedule/views/widgets/week_navigator.dart';
 
@@ -34,6 +34,7 @@ class SchedulePage extends ConsumerWidget {
             onNext: weekNotifier.next,
             onToday: weekNotifier.goToCurrent,
           ),
+          RunningElsewhereBanner(selectedWeekId: weekId),
           Expanded(
             child: boardAsync.when(
               data: (board) => _WeekView(
@@ -81,7 +82,7 @@ class _WeekView extends ConsumerWidget {
       );
     }
 
-    final today = ref.read(clockProvider)().weekday;
+    final today = ref.watch(todayProvider).weekday;
 
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 80),

@@ -52,6 +52,14 @@ class TimeLogRepository {
     return snap.docs.map((d) => TimeLog.fromJson(d.data(), d.id)).toList();
   }
 
+  Stream<List<TimeLog>> streamRunningLogs(String householdId, String personId) {
+    return _logsCol(householdId)
+        .where('person_id', isEqualTo: personId)
+        .where('ended_at', isNull: true)
+        .snapshots()
+        .map((s) => s.docs.map((d) => TimeLog.fromJson(d.data(), d.id)).toList());
+  }
+
   // ── All logs of one item (running + closed) ────────────────
   Future<List<TimeLog>> getItemLogs(String householdId, String itemId) async {
     final snap = await _logsCol(householdId)

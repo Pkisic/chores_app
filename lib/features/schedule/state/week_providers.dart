@@ -6,35 +6,43 @@ import 'package:chores/providers/providers.dart';
 import 'package:chores/shared/week.dart';
 import 'package:chores/features/schedule/state/week_board.dart';
 
-// ── Current ISO week ─────────────────────────────────────────
-// Rolls over on its own at Monday midnight; HomeShell also calls [refresh]
-// when the app resumes, since timers don't fire while suspended.
-class CurrentWeekIdNotifier extends Notifier<String> {
+// ── Today (local midnight) ───────────────────────────────────
+// Rolls over on its own at midnight; HomeShell also calls [refresh] when the
+// app resumes, since timers don't fire while suspended.
+class TodayNotifier extends Notifier<DateTime> {
   Timer? _rollover;
 
+  DateTime _midnight(DateTime t) => DateTime(t.year, t.month, t.day);
+
   @override
-  String build() {
+  DateTime build() {
     ref.onDispose(() => _rollover?.cancel());
     final now = ref.watch(clockProvider)();
-    final weekId = WeekId.of(now);
-    _scheduleRollover(now, weekId);
-    return weekId;
+    _schedule(now);
+    return _midnight(now);
   }
 
   void refresh() {
-    final weekId = WeekId.of(ref.read(clockProvider)());
-    if (weekId != state) ref.invalidateSelf();
+    final now = ref.read(clockProvider)();
+    if (_midnight(now) != state) {
+      ref.invalidateSelf();
+    } else {
+      _schedule(now); // fired early: keep waiting instead of going stale
+    }
   }
 
-  void _scheduleRollover(DateTime now, String weekId) {
+  void _schedule(DateTime now) {
     _rollover?.cancel();
-    final nextMonday = WeekId.startOf(WeekId.shift(weekId, 1));
-    _rollover = Timer(nextMonday.difference(now), refresh);
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _rollover = Timer(next.difference(now), refresh);
   }
 }
 
+final todayProvider =
+    NotifierProvider<TodayNotifier, DateTime>(TodayNotifier.new);
+
 final currentWeekIdProvider =
-    NotifierProvider<CurrentWeekIdNotifier, String>(CurrentWeekIdNotifier.new);
+    Provider<String>((ref) => WeekId.of(ref.watch(todayProvider)));
 
 // ── Week being viewed on the Schedule page ───────────────────
 class SelectedWeekIdNotifier extends Notifier<String> {
@@ -44,6 +52,7 @@ class SelectedWeekIdNotifier extends Notifier<String> {
   void previous() => state = WeekId.shift(state, -1);
   void next() => state = WeekId.shift(state, 1);
   void goToCurrent() => state = ref.read(currentWeekIdProvider);
+  void goTo(String weekId) => state = weekId;
 }
 
 final selectedWeekIdProvider =
@@ -100,4 +109,12 @@ final weekBoardProvider =
 final tickProvider = StreamProvider.autoDispose<DateTime>((ref) {
   final clock = ref.watch(clockProvider);
   return Stream.periodic(const Duration(seconds: 1), (_) => clock());
+});
+
+// ── My running timers, any week ──────────────────────────────
+final myRunningLogsProvider = StreamProvider<List<TimeLog>>((ref) {
+  final hid = ref.watch(householdIdProvider);
+  final me = ref.watch(currentMemberIdProvider);
+  if (hid == null || me == null) return const Stream.empty();
+  return ref.watch(timeLogRepoProvider).streamRunningLogs(hid, me);
 });
