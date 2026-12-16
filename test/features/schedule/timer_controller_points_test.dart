@@ -113,6 +113,13 @@ void main() {
     },
   );
 
+  test('a 0-point chore completes without an entry', () async {
+    final s = slot(choreId: free);
+    await (await controllerFor('ana')).complete(s);
+    expect(await entries(), isEmpty);
+    expect(await isDone(s), isTrue);
+  });
+
   test('addManual on an open item credits the person credited', () async {
     final s = slot(choreId: once);
     await (await controllerFor(

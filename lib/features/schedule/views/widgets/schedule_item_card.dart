@@ -268,23 +268,32 @@ class ScheduleItemCard extends ConsumerWidget {
     } else {
       final String subtitle;
       final Color subtitleColor;
+      TextSpan? points;
       final Widget leading;
       if (view.isDone) {
         final doneColor = colors[view.completedBy] ?? AppColors.textSecondary;
         final entryId = PointEntry.itemDocId(view.slot.itemId);
+        // A record, so select compares by value and skips unrelated entries.
         final earned = ref.watch(
-          pointEntriesProvider.select(
-            (a) => a.value?.where((e) => e.id == entryId).firstOrNull?.points,
-          ),
+          pointEntriesProvider.select((a) {
+            final e = a.value?.where((e) => e.id == entryId).firstOrNull;
+            return e == null ? null : (e.personId, e.points);
+          }),
         );
-        subtitle =
-            [
-              view.completedBy == null ? 'Done' : nameOf(view.completedBy),
-              if (view.loggedSeconds > 0)
-                DurationFormat.short(view.loggedSeconds),
-            ].join(', ') +
-            (earned == null ? '' : ' · +$earned');
+        subtitle = [
+          view.completedBy == null ? 'Done' : nameOf(view.completedBy),
+          if (view.loggedSeconds > 0) DurationFormat.short(view.loggedSeconds),
+        ].join(', ');
         subtitleColor = doneColor;
+        // The earner, not the completer: Add time can change completed_by.
+        if (earned != null) {
+          points = TextSpan(
+            text: ' · +${earned.$2}',
+            style: TextStyle(
+              color: colors[earned.$1] ?? AppColors.textSecondary,
+            ),
+          );
+        }
         leading = _IconBox(
           background: doneColor.withAlpha(41),
           child: Icon(Icons.check_rounded, color: doneColor, size: 22),
@@ -337,6 +346,7 @@ class ScheduleItemCard extends ConsumerWidget {
                       ),
                       subtitle: subtitle,
                       subtitleColor: subtitleColor,
+                      points: points,
                       tag: assigneeLeft
                           ? 'Left'
                           : view.schedule.recurring
@@ -469,6 +479,7 @@ class _Titles extends StatelessWidget {
   final TextStyle titleStyle;
   final String subtitle;
   final Color subtitleColor;
+  final TextSpan? points; // " · +N", after the subtitle
   final String? tag;
 
   const _Titles({
@@ -476,6 +487,7 @@ class _Titles extends StatelessWidget {
     required this.titleStyle,
     required this.subtitle,
     required this.subtitleColor,
+    this.points,
     this.tag,
   });
 
@@ -489,8 +501,8 @@ class _Titles extends StatelessWidget {
         Row(
           children: [
             Flexible(
-              child: Text(
-                subtitle,
+              child: Text.rich(
+                TextSpan(text: subtitle, children: [?points]),
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 13, color: subtitleColor),
               ),

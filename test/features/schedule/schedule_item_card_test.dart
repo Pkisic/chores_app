@@ -244,7 +244,7 @@ void main() {
     expect(find.byTooltip('Start timer for Dishes'), findsNothing);
   });
 
-  testWidgets('done with points: +N after the completer, in their colour', (
+  testWidgets('done with points: +N in the earner colour, not the completer', (
     tester,
   ) async {
     await pumpCard(
@@ -257,7 +257,7 @@ void main() {
       points: [
         PointEntry(
           id: PointEntry.itemDocId(slot().itemId),
-          personId: 'bob',
+          personId: 'ana', // completed it; Bob added time later
           points: 3,
           choreId: 'c1',
           choreName: 'Dishes',
@@ -271,6 +271,9 @@ void main() {
     await tester.pump();
     final sub = tester.widget<Text>(find.text('Bob, 34 min · +3'));
     expect(sub.style?.color, bob);
+    final plus = (sub.textSpan! as TextSpan).children!.single as TextSpan;
+    expect(plus.text, ' · +3');
+    expect(plus.style?.color, ana);
   });
 
   testWidgets('paused card with time can be completed without a timer',

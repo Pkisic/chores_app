@@ -285,7 +285,7 @@ class _ChoreTile extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${chore.points} pts',
+                    chore.points == 1 ? '1 pt' : '${chore.points} pts',
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -335,7 +335,10 @@ class _ChoreTile extends ConsumerWidget {
       messenger.showSnackBar(
           SnackBar(content: Text('Something went wrong: $e')));
     }));
-    messenger.showSnackBar(SnackBar(content: Text('+${chore.points} points')));
+    messenger.showSnackBar(SnackBar(
+        content: Text(chore.points == 1
+            ? '+1 point'
+            : '+${chore.points} points')));
   }
 
   Future<bool?> _confirmDelete(BuildContext context) {

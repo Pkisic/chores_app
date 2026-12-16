@@ -119,6 +119,17 @@ void main() {
     expect(entries.docs.single.data(), containsPair('source', 'extra'));
   });
 
+  testWidgets('1 point reads singular on the tile and the SnackBar',
+      (tester) async {
+    await db.doc('households/$hid/chores/c2').update({'points': 1});
+    await pumpChores(tester);
+
+    expect(find.text('1 pt'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Did it again'));
+    await tester.pump();
+    expect(find.text('+1 point'), findsOneWidget);
+  });
+
   testWidgets('a new chore saves its points and repeatable switch',
       (tester) async {
     await pumpChores(tester);
@@ -127,12 +138,16 @@ void main() {
 
     final name = tester.widget<TextField>(find.byType(TextField));
     expect(name.maxLength, 60);
-    expect(find.text('1'), findsOneWidget, reason: 'new chores start at 1');
+    final stepper = find.ancestor(
+        of: find.byTooltip('More points'), matching: find.byType(Row));
+    Finder value(String v) =>
+        find.descendant(of: stepper.first, matching: find.text(v));
+    expect(value('1'), findsOneWidget, reason: 'new chores start at 1');
     await tester.enterText(find.byType(TextField), 'Laundry');
     await tester.tap(find.byTooltip('More points'));
     await tester.tap(find.byTooltip('More points'));
     await tester.pump();
-    expect(find.text('3'), findsOneWidget);
+    expect(value('3'), findsOneWidget);
     expect(tester.getSize(find.byTooltip('Fewer points')).height,
         greaterThanOrEqualTo(44));
     expect(find.text('Can be done several times'), findsOneWidget);
