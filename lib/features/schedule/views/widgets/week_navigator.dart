@@ -62,7 +62,7 @@ class WeekNavigator extends StatelessWidget {
                         onPressed: onToday,
                         style: TextButton.styleFrom(
                           foregroundColor: AppColors.accent,
-                          minimumSize: const Size(0, 36),
+                          minimumSize: const Size(0, 44),
                         ),
                         child: const Text(
                           'Back to this week',

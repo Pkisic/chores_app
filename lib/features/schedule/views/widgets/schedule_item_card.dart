@@ -74,6 +74,8 @@ class ScheduleItemCard extends ConsumerWidget {
     }
 
     void start() => run(() => controller.start(view.slot));
+    // Stops every running session on the item too (see TimerController).
+    void complete() => run(() => controller.complete(view.slot));
 
     void onTap() {
       if (view.isDone) return;
@@ -97,6 +99,8 @@ class ScheduleItemCard extends ConsumerWidget {
             child: const Text('Sessions'),
           ),
         PopupMenuItem(value: onEdit, child: const Text('Edit schedule')),
+        if (!view.isDone)
+          PopupMenuItem(value: complete, child: const Text('Complete')),
         if (view.isDone)
           PopupMenuItem(
             value: () => run(() => controller.reopen(view.slot)),
@@ -201,6 +205,7 @@ class ScheduleItemCard extends ConsumerWidget {
                               fit: BoxFit.scaleDown,
                               child: ElapsedText(
                                 view: view,
+                                format: DurationFormat.clock,
                                 style: TextStyle(
                                   fontSize: 40,
                                   fontWeight: FontWeight.w800,
@@ -234,11 +239,10 @@ class ScheduleItemCard extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       FilledButton(
-                        onPressed: () =>
-                            run(() => controller.complete(view.slot)),
+                        onPressed: complete,
                         style: FilledButton.styleFrom(
-                          backgroundColor: fg,
-                          foregroundColor: fillDark,
+                          backgroundColor: Colors.white,
+                          foregroundColor: AppColors.background,
                           minimumSize: const Size(0, 48),
                           padding: const EdgeInsets.symmetric(horizontal: 18),
                           shape: RoundedRectangleBorder(
@@ -268,7 +272,7 @@ class ScheduleItemCard extends ConsumerWidget {
         final doneColor = colors[view.completedBy] ?? AppColors.textSecondary;
         subtitle = [
           view.completedBy == null ? 'Done' : nameOf(view.completedBy),
-          if (view.loggedSeconds > 0) DurationFormat.format(view.loggedSeconds),
+          if (view.loggedSeconds > 0) DurationFormat.short(view.loggedSeconds),
         ].join(', ');
         subtitleColor = doneColor;
         leading = _IconBox(
@@ -277,7 +281,7 @@ class ScheduleItemCard extends ConsumerWidget {
         );
       } else {
         subtitle = view.loggedSeconds > 0
-            ? '$estimate · ${DurationFormat.format(view.loggedSeconds)} so far'
+            ? '$estimate · ${DurationFormat.short(view.loggedSeconds)} so far'
             : estimate;
         subtitleColor = AppColors.textSecondary;
         leading = _IconBox(
@@ -344,6 +348,23 @@ class ScheduleItemCard extends ConsumerWidget {
                       ),
                       icon: const Icon(Icons.play_arrow_rounded, size: 20),
                     ),
+                  // Paused or hand-logged: finish without starting a timer.
+                  if (!view.isDone && view.loggedSeconds > 0) ...[
+                    const SizedBox(width: 6),
+                    IconButton(
+                      tooltip: 'Done',
+                      onPressed: complete,
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.surfaceLight,
+                        foregroundColor: AppColors.textPrimary,
+                        fixedSize: const Size(44, 44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(Icons.check_rounded, size: 20),
+                    ),
+                  ],
                   menu(AppColors.textSecondary),
                 ],
               ),
@@ -466,15 +487,21 @@ class _Titles extends StatelessWidget {
             ),
             if (tag != null) ...[
               const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: subtitleColor.withAlpha(30),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  tag!,
-                  style: TextStyle(color: subtitleColor, fontSize: 11),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: subtitleColor.withAlpha(30),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    tag!,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: subtitleColor, fontSize: 11),
+                  ),
                 ),
               ),
             ],

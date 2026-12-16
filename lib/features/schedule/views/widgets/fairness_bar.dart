@@ -18,7 +18,12 @@ class FairnessBar extends ConsumerWidget {
     final colors = ref.watch(memberColorsProvider);
     Color colorOf(MemberShare s) =>
         colors[s.member.id] ?? AppColors.textSecondary;
-    final withTime = shares.where((s) => s.seconds > 0).toList();
+    // me first, as in the mockup; the rest keep their order
+    final ordered = [
+      ...shares.where((s) => s.member.id == me),
+      ...shares.where((s) => s.member.id != me),
+    ];
+    final withTime = ordered.where((s) => s.seconds > 0).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -52,10 +57,10 @@ class FairnessBar extends ConsumerWidget {
           spacing: 16,
           runSpacing: 4,
           children: [
-            for (final s in shares)
+            for (final s in ordered)
               Text(
                 '${s.member.id == me ? 'You' : s.member.displayName} '
-                '${DurationFormat.format(s.seconds)}',
+                '${DurationFormat.short(s.seconds)}',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,

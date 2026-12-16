@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:chores/app/theme.dart';
+import 'package:chores/features/schedule/state/timer_controller.dart';
 import 'package:chores/features/schedule/state/week_board.dart';
 import 'package:chores/features/schedule/state/week_providers.dart';
 import 'package:chores/features/schedule/views/widgets/schedule_item_card.dart';
@@ -70,6 +71,16 @@ final members = {
   'cy': member('cy', 'Cy', left: true),
 };
 
+class FakeController extends TimerController {
+  FakeController(super.ref);
+  final completed = <ScheduleSlot>[];
+
+  @override
+  Future<void> complete(ScheduleSlot slot) async => completed.add(slot);
+}
+
+late FakeController controller;
+
 Future<void> pumpCard(
   WidgetTester tester,
   ScheduleItemView view, {
@@ -82,6 +93,9 @@ Future<void> pumpCard(
         memberColorsProvider.overrideWithValue({'ana': ana, 'bob': bob}),
         clockProvider.overrideWithValue(() => now),
         tickProvider.overrideWith((ref) => const Stream.empty()),
+        timerControllerProvider.overrideWith(
+          (ref) => controller = FakeController(ref),
+        ),
       ],
       child: MaterialApp(
         home: Scaffold(
@@ -173,9 +187,12 @@ void main() {
       itemView(assignee: 'bob', running: [runningLog('ana')]),
     );
     expect(find.text('Running'), findsOneWidget);
-    expect(find.text('12m 00s'), findsOneWidget);
+    expect(find.text('12:00'), findsOneWidget);
     expect(find.byTooltip('Pause'), findsOneWidget);
     expect(find.text('Done'), findsOneWidget);
+    final done = tester.widget<FilledButton>(find.byType(FilledButton));
+    expect(done.style?.backgroundColor?.resolve(const {}), Colors.white);
+    expect(done.style?.foregroundColor?.resolve(const {}), AppColors.background);
 
     final card = tester.widget<Container>(
       find.byKey(const Key('running-card')),
@@ -219,9 +236,36 @@ void main() {
     );
     final title = tester.widget<Text>(find.text('Dishes'));
     expect(title.style?.decoration, TextDecoration.lineThrough);
-    final sub = tester.widget<Text>(find.text('Bob, 34m 00s'));
+    final sub = tester.widget<Text>(find.text('Bob, 34 min'));
     expect(sub.style?.color, bob);
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     expect(find.byTooltip('Start timer for Dishes'), findsNothing);
+  });
+
+  testWidgets('paused card with time can be completed without a timer',
+      (tester) async {
+    await pumpCard(tester, itemView(byPerson: {'ana': 300}));
+    expect(find.text('You, est. 10 min · 5 min so far'), findsOneWidget);
+    final done = find.byTooltip('Done');
+    expect(done, findsOneWidget);
+    expect(tester.getSize(done).height, greaterThanOrEqualTo(44));
+    await tester.tap(done);
+    await tester.pump();
+    expect(controller.completed, hasLength(1));
+
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Complete'));
+    await tester.pumpAndSettle();
+    expect(controller.completed, hasLength(2));
+  });
+
+  testWidgets('an open card without time has no Done but the menu completes',
+      (tester) async {
+    await pumpCard(tester, itemView());
+    expect(find.byTooltip('Done'), findsNothing);
+    await tester.tap(find.byTooltip('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Complete'), findsOneWidget);
   });
 }

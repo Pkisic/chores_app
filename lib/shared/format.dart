@@ -18,6 +18,23 @@ class DurationFormat {
     if (minutes > 0) return '${minutes}m ${two(seconds)}s';
     return '${seconds}s';
   }
+
+  /// Totals at minute resolution (Schedule): `<1 min`, `34 min`, `2h 10m`.
+  static String short(int totalSeconds) {
+    final s = totalSeconds < 0 ? 0 : totalSeconds;
+    if (s > 0 && s < 60) return '<1 min';
+    final minutes = s ~/ 60;
+    if (minutes < 60) return '$minutes min';
+    return '${minutes ~/ 60}h ${minutes % 60}m';
+  }
+
+  /// Running timer (Schedule): `12:41`, or `1:02:41` past an hour.
+  static String clock(int totalSeconds) {
+    final s = totalSeconds < 0 ? 0 : totalSeconds;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final mmss = '${two((s % 3600) ~/ 60)}:${two(s % 60)}';
+    return s >= 3600 ? '${s ~/ 3600}:$mmss' : '${s ~/ 60}:${two(s % 60)}';
+  }
 }
 
 /// Money is stored as int cents; this is the only place it becomes text,

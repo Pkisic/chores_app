@@ -9,15 +9,21 @@ import 'package:chores/features/schedule/state/week_providers.dart';
 class ElapsedText extends ConsumerWidget {
   final ScheduleItemView view;
   final TextStyle? style;
+  final String Function(int seconds) format;
 
-  const ElapsedText({super.key, required this.view, this.style});
+  const ElapsedText({
+    super.key,
+    required this.view,
+    this.style,
+    this.format = DurationFormat.format,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (view.isRunning) ref.watch(tickProvider);
     final now = ref.read(clockProvider)();
     return Text(
-      DurationFormat.format(view.elapsedAt(now)),
+      format(view.elapsedAt(now)),
       style: (style ?? const TextStyle()).copyWith(
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
