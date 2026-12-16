@@ -9,6 +9,7 @@ import 'package:chores/features/schedule/state/week_board.dart';
 import 'package:chores/features/schedule/state/week_providers.dart';
 import 'package:chores/features/schedule/views/schedule_form_sheet.dart';
 import 'package:chores/features/schedule/views/widgets/day_header.dart';
+import 'package:chores/features/schedule/views/widgets/running_elsewhere_banner.dart';
 import 'package:chores/features/schedule/views/widgets/schedule_item_card.dart';
 import 'package:chores/features/schedule/views/widgets/week_navigator.dart';
 
@@ -33,6 +34,7 @@ class SchedulePage extends ConsumerWidget {
             onNext: weekNotifier.next,
             onToday: weekNotifier.goToCurrent,
           ),
+          RunningElsewhereBanner(selectedWeekId: weekId),
           Expanded(
             child: boardAsync.when(
               data: (board) => _WeekView(

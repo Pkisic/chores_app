@@ -52,6 +52,7 @@ class SelectedWeekIdNotifier extends Notifier<String> {
   void previous() => state = WeekId.shift(state, -1);
   void next() => state = WeekId.shift(state, 1);
   void goToCurrent() => state = ref.read(currentWeekIdProvider);
+  void goTo(String weekId) => state = weekId;
 }
 
 final selectedWeekIdProvider =
@@ -108,4 +109,12 @@ final weekBoardProvider =
 final tickProvider = StreamProvider.autoDispose<DateTime>((ref) {
   final clock = ref.watch(clockProvider);
   return Stream.periodic(const Duration(seconds: 1), (_) => clock());
+});
+
+// ── My running timers, any week ──────────────────────────────
+final myRunningLogsProvider = StreamProvider<List<TimeLog>>((ref) {
+  final hid = ref.watch(householdIdProvider);
+  final me = ref.watch(currentMemberIdProvider);
+  if (hid == null || me == null) return const Stream.empty();
+  return ref.watch(timeLogRepoProvider).streamRunningLogs(hid, me);
 });

@@ -49,6 +49,17 @@ void main() {
     expect(running.single.day, 1);
   });
 
+  test('streamRunningLogs emits only my running logs', () async {
+    await repo.startSession(hid, slot(), 'ana', t0);
+    await repo.startSession(hid, slot(), 'bob', t0);
+    final closed = await repo.startSession(hid, slot(day: 2), 'ana', t0);
+    await repo.closeSession(hid, closed, t0);
+
+    final running = await repo.streamRunningLogs(hid, 'ana').first;
+    expect(running.map((l) => l.personId), ['ana']);
+    expect(running.single.day, 1);
+  });
+
   test('logManual is created closed, not backdated', () async {
     await repo.logManual(hid, slot(), 'bob', 1800, t0);
 
