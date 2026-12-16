@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -78,6 +79,18 @@ void main() {
     await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
     expect((await member('ana').get()).data()!['color'], '#FF6B6B');
+  });
+
+  testWidgets('colour swatches can be picked by a screen reader',
+      (tester) async {
+    await pumpProfile(tester);
+    final handle = tester.ensureSemantics();
+
+    final sky = tester.getSemantics(find.bySemanticsLabel('Sky blue'));
+    expect(sky.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    final taken = tester.getSemantics(find.bySemanticsLabel('Teal, used by Bo'));
+    expect(taken.getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
+    handle.dispose();
   });
 
   testWidgets('Save writes name and colour and closes', (tester) async {

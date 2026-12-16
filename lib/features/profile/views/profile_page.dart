@@ -331,6 +331,8 @@ class _Swatch extends StatelessWidget {
       enabled: !taken,
       selected: selected,
       label: taken ? '$name, used by $usedBy' : name,
+      // excludeSemantics drops the InkWell's tap, so screen readers need it here.
+      onTap: taken ? null : onTap,
       excludeSemantics: true,
       child: Opacity(
         opacity: taken ? 0.3 : 1,
