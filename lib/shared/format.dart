@@ -55,3 +55,6 @@ int? parseCents(String input) {
   if (m == null) return null;
   return int.parse(m[1]!) * 100 + int.parse((m[2] ?? '0').padRight(2, '0'));
 }
+
+/// Points copy: `1 pt` / `N pts`.
+String formatPts(int points) => points == 1 ? '1 pt' : '$points pts';
