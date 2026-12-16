@@ -22,6 +22,8 @@ class _ChoreFormSheetState extends ConsumerState<ChoreFormSheet> {
   late String _selectedColor;
   late String _selectedIcon;
   late int _durationEstimate;
+  late int _points;
+  late bool _repeatable;
   bool _saving = false;
 
   bool get _isEditing => widget.chore != null;
@@ -35,6 +37,8 @@ class _ChoreFormSheetState extends ConsumerState<ChoreFormSheet> {
         widget.chore?.color ?? ChoreColors.palette.first;
     _selectedIcon = widget.chore?.icon ?? 'clean';
     _durationEstimate = widget.chore?.durationEstimate ?? 15;
+    _points = widget.chore?.points ?? 1;
+    _repeatable = widget.chore?.repeatable ?? false;
   }
 
   @override
@@ -58,6 +62,8 @@ class _ChoreFormSheetState extends ConsumerState<ChoreFormSheet> {
       color: _selectedColor,
       icon: _selectedIcon,
       durationEstimate: _durationEstimate,
+      points: _points,
+      repeatable: _repeatable,
     );
 
     // Don't await the server ack: offline it never arrives. Firestore applies
@@ -71,6 +77,20 @@ class _ChoreFormSheetState extends ConsumerState<ChoreFormSheet> {
     }));
     if (mounted) Navigator.pop(context);
   }
+
+  Widget _stepButton(IconData icon, String tooltip, VoidCallback? onPressed) =>
+      IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        style: IconButton.styleFrom(
+          backgroundColor: AppColors.surfaceLight,
+          foregroundColor: AppColors.textPrimary,
+          fixedSize: const Size(44, 44),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        icon: Icon(icon, size: 20),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -120,6 +140,7 @@ class _ChoreFormSheetState extends ConsumerState<ChoreFormSheet> {
               style: const TextStyle(color: AppColors.textPrimary),
               textCapitalization: TextCapitalization.sentences,
               autofocus: !_isEditing,
+              maxLength: 60,
             ),
             const SizedBox(height: 20),
 
@@ -159,7 +180,50 @@ class _ChoreFormSheetState extends ConsumerState<ChoreFormSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
+
+            // ── Points ─────────────────────────────────────
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Points',
+                      style: TextStyle(
+                          color: AppColors.textSecondary, fontSize: 13)),
+                ),
+                _stepButton(Icons.remove, 'Fewer points',
+                    _points > 0 ? () => setState(() => _points--) : null),
+                SizedBox(
+                  width: 44,
+                  child: Text(
+                    '$_points',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                _stepButton(Icons.add, 'More points',
+                    _points < 100 ? () => setState(() => _points++) : null),
+              ],
+            ),
+            MergeSemantics(
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text('Can be done several times',
+                        style: TextStyle(color: AppColors.textPrimary)),
+                  ),
+                  Switch(
+                    value: _repeatable,
+                    onChanged: (v) => setState(() => _repeatable = v),
+                    activeThumbColor: AppColors.primary,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
 
             // ── Colour picker ──────────────────────────────
             const Text('Colour',

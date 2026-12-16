@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,7 @@ import 'package:chores/shared/constants.dart';
 import 'package:chores/shared/widgets.dart';
 import 'package:chores/features/chores/views/chore_form_sheet.dart';
 import 'package:chores/features/profile/views/profile_page.dart';
+import 'package:chores/features/schedule/state/timer_controller.dart';
 
 class ChoresPage extends ConsumerWidget {
   const ChoresPage({super.key});
@@ -282,12 +285,37 @@ class _ChoreTile extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
+                    '${chore.points} pts',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                  Text(
                     'About ${chore.durationEstimate} min',
                     style: const TextStyle(
                       fontSize: 13,
                       color: AppColors.textSecondary,
                     ),
                   ),
+                  if (chore.repeatable && chore.points > 0) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton(
+                      onPressed: () => _didItAgain(context, ref),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: color,
+                        side: BorderSide(color: color, width: 1.5),
+                        minimumSize: const Size(0, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
+                        textStyle: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                      child: const Text('Did it again'),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -295,6 +323,19 @@ class _ChoreTile extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  // Fire-and-forget: offline the server ack never comes.
+  void _didItAgain(BuildContext context, WidgetRef ref) {
+    final messenger = ScaffoldMessenger.of(context);
+    unawaited(ref
+        .read(timerControllerProvider)
+        .didItAgain(chore)
+        .then<void>((_) {}, onError: (Object e) {
+      messenger.showSnackBar(
+          SnackBar(content: Text('Something went wrong: $e')));
+    }));
+    messenger.showSnackBar(SnackBar(content: Text('+${chore.points} points')));
   }
 
   Future<bool?> _confirmDelete(BuildContext context) {

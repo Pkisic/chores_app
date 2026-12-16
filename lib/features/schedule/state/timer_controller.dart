@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:chores/models/models.dart';
 import 'package:chores/providers/providers.dart';
@@ -12,6 +13,8 @@ import 'package:chores/providers/providers.dart';
 /// - Completing or adding manual time marks the item done.
 /// - Any member can edit or delete any closed session; deleting the last
 ///   session of a done item reopens it.
+/// - Completing earns the chore's points in the same batch; reopening
+///   removes them.
 class TimerController {
   TimerController(this._ref);
 
@@ -78,6 +81,7 @@ class TimerController {
     await _ref
         .read(weekItemRepoProvider)
         .markDone(hid, slot, me, now, batch: batch);
+    _award(hid, slot, me, now, batch);
     await batch.commit();
   }
 
@@ -111,19 +115,41 @@ class TimerController {
     }
     final hid = _householdId;
     final now = _now();
+    final items = _ref.read(weekItemRepoProvider);
+    final wasDone = (await items.getItem(hid, slot.itemId))?.isDone ?? false;
     final batch = _ref.read(firestoreProvider).batch();
     await _ref
         .read(timeLogRepoProvider)
         .logManual(hid, slot, personId, seconds, now, batch: batch);
-    await _ref
-        .read(weekItemRepoProvider)
-        .markDone(hid, slot, personId, now, batch: batch);
+    await items.markDone(hid, slot, personId, now, batch: batch);
+    if (!wasDone) {
+      _award(hid, slot, personId, now, batch);
+    } else {
+      // Already earned once: only a repeatable chore earns again.
+      final chore = _earningChore(slot.choreId, personId);
+      if (chore != null && chore.repeatable) {
+        await _ref.read(pointsRepoProvider).addExtra(hid,
+            personId: personId, chore: chore, at: now, batch: batch);
+      }
+    }
     await batch.commit();
   }
 
   // ── Reopen a done item (logged time is kept) ───────────────
-  Future<void> reopen(ScheduleSlot slot) {
-    return _ref.read(weekItemRepoProvider).reopen(_householdId, slot.itemId);
+  Future<void> reopen(ScheduleSlot slot) async {
+    final hid = _householdId;
+    final batch = _ref.read(firestoreProvider).batch();
+    await _ref
+        .read(weekItemRepoProvider)
+        .reopen(hid, slot.itemId, batch: batch);
+    _ref.read(pointsRepoProvider).removeItem(hid, slot.itemId, batch: batch);
+    await batch.commit();
+  }
+
+  // ── Did it again (repeatable chores, outside the schedule) ──
+  Future<void> didItAgain(Chore chore) {
+    return _ref.read(pointsRepoProvider).addExtra(_householdId,
+        personId: _memberId, chore: chore, at: _now());
   }
 
   // ── Fix a closed session's duration (any member) ───────────
@@ -155,9 +181,34 @@ class TimerController {
       final item = await items.getItem(hid, log.itemId);
       if (item != null && item.isDone) {
         await items.reopen(hid, log.itemId, batch: batch);
+        _ref
+            .read(pointsRepoProvider)
+            .removeItem(hid, log.itemId, batch: batch);
       }
     }
     await batch.commit();
+  }
+
+  void _award(String hid, ScheduleSlot slot, String personId, DateTime now,
+      WriteBatch batch) {
+    final chore = _earningChore(slot.choreId, personId);
+    if (chore == null) return;
+    _ref.read(pointsRepoProvider).awardItem(hid,
+        itemId: slot.itemId,
+        weekId: slot.weekId,
+        personId: personId,
+        chore: chore,
+        at: now,
+        batch: batch);
+  }
+
+  /// The chore [personId] earns from, or null when it isn't loaded or the
+  /// person left (the rules would deny the whole batch for a leaver).
+  Chore? _earningChore(String choreId, String personId) {
+    final active = _ref.read(activeMembersProvider).value ?? const [];
+    if (!active.any((m) => m.id == personId)) return null;
+    final chores = _ref.read(choresProvider).value ?? const [];
+    return chores.where((c) => c.id == choreId).firstOrNull;
   }
 
   Future<List<TimeLog>> _myRunningOn(ScheduleSlot slot) async {

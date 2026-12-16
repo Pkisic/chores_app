@@ -85,6 +85,7 @@ Future<void> pumpCard(
   WidgetTester tester,
   ScheduleItemView view, {
   VoidCallback? onDelete,
+  List<PointEntry> points = const [],
 }) {
   return tester.pumpWidget(
     ProviderScope(
@@ -93,6 +94,7 @@ Future<void> pumpCard(
         memberColorsProvider.overrideWithValue({'ana': ana, 'bob': bob}),
         clockProvider.overrideWithValue(() => now),
         tickProvider.overrideWith((ref) => const Stream.empty()),
+        pointEntriesProvider.overrideWith((ref) => Stream.value(points)),
         timerControllerProvider.overrideWith(
           (ref) => controller = FakeController(ref),
         ),
@@ -240,6 +242,35 @@ void main() {
     expect(sub.style?.color, bob);
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     expect(find.byTooltip('Start timer for Dishes'), findsNothing);
+  });
+
+  testWidgets('done with points: +N after the completer, in their colour', (
+    tester,
+  ) async {
+    await pumpCard(
+      tester,
+      itemView(
+        status: WeekItemStatus.done,
+        completedBy: 'bob',
+        byPerson: {'bob': 34 * 60},
+      ),
+      points: [
+        PointEntry(
+          id: PointEntry.itemDocId(slot().itemId),
+          personId: 'bob',
+          points: 3,
+          choreId: 'c1',
+          choreName: 'Dishes',
+          source: PointSource.item,
+          itemId: slot().itemId,
+          weekId: '2026-W43',
+          at: now,
+        ),
+      ],
+    );
+    await tester.pump();
+    final sub = tester.widget<Text>(find.text('Bob, 34 min · +3'));
+    expect(sub.style?.color, bob);
   });
 
   testWidgets('paused card with time can be completed without a timer',

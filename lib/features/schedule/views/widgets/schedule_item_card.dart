@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:chores/app/theme.dart';
+import 'package:chores/models/models.dart';
 import 'package:chores/providers/providers.dart';
 import 'package:chores/shared/constants.dart';
 import 'package:chores/shared/format.dart';
@@ -270,10 +271,19 @@ class ScheduleItemCard extends ConsumerWidget {
       final Widget leading;
       if (view.isDone) {
         final doneColor = colors[view.completedBy] ?? AppColors.textSecondary;
-        subtitle = [
-          view.completedBy == null ? 'Done' : nameOf(view.completedBy),
-          if (view.loggedSeconds > 0) DurationFormat.short(view.loggedSeconds),
-        ].join(', ');
+        final entryId = PointEntry.itemDocId(view.slot.itemId);
+        final earned = ref.watch(
+          pointEntriesProvider.select(
+            (a) => a.value?.where((e) => e.id == entryId).firstOrNull?.points,
+          ),
+        );
+        subtitle =
+            [
+              view.completedBy == null ? 'Done' : nameOf(view.completedBy),
+              if (view.loggedSeconds > 0)
+                DurationFormat.short(view.loggedSeconds),
+            ].join(', ') +
+            (earned == null ? '' : ' · +$earned');
         subtitleColor = doneColor;
         leading = _IconBox(
           background: doneColor.withAlpha(41),
