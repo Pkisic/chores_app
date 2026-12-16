@@ -50,3 +50,4 @@ android/app/google-services.json
 ios/Runner/GoogleService-Info.plist
 firebase.json
 
+firestore-tests/node_modules
