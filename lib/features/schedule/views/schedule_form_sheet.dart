@@ -6,7 +6,6 @@ import 'package:chores/features/schedule/state/week_providers.dart';
 import 'package:chores/app/theme.dart';
 import 'package:chores/models/models.dart';
 import 'package:chores/providers/providers.dart';
-import 'package:chores/features/schedule/state/week_providers.dart';
 import 'package:chores/repositories/repositories.dart';
 import 'package:chores/shared/constants.dart';
 import 'package:chores/shared/week.dart';
