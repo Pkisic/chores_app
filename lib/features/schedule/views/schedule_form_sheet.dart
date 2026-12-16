@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:chores/features/schedule/state/week_providers.dart';
 import 'package:chores/app/theme.dart';
 import 'package:chores/models/models.dart';
 import 'package:chores/providers/providers.dart';
-import 'package:chores/features/schedule/state/week_providers.dart';
 import 'package:chores/repositories/repositories.dart';
 import 'package:chores/shared/constants.dart';
 import 'package:chores/shared/week.dart';
@@ -324,7 +324,7 @@ class _ScheduleFormSheetState extends ConsumerState<ScheduleFormSheet> {
                     ),
                     Expanded(
                       child: Text(
-                        weekRangeLabel(_weekId),
+                        weekLabel(_weekId, ref.watch(currentWeekIdProvider)),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: AppColors.textPrimary,
