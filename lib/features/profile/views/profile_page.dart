@@ -298,7 +298,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           ),
         ),
         const BalanceCard(),
-        const ForYouSection(),
+        const ToGiveSection(),
         const RewardsSection(),
         const YourRedemptionsSection(),
         const PointsHistory(),
