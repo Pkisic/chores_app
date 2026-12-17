@@ -109,7 +109,7 @@ void main() {
     expect(m.paidCents, 0);
   });
 
-  test('paid real instance uses the actual amount', () {
+  test('paid instance: paid is the actual, projected stays the estimate', () {
     final m = build(
       house: household(start: dec),
       templates: [template('power', estimate: 5000)],
@@ -117,9 +117,28 @@ void main() {
     );
     expect(m.items.single.amountCents, 6200);
     expect(m.items.single.status, ExpenseStatus.paid);
-    expect(m.projectedCents, 6200);
+    // Paid before the estimate was saved: it comes from the template.
+    expect(m.items.single.projectedCents, 5000);
+    expect(m.projectedCents, 5000);
     expect(m.paidCents, 6200);
+    expect(m.savedCents, -1200);
     expect(m.availableCents, 100000 - 6200);
+  });
+
+  test('a paid one-off compares with its saved estimate', () {
+    final paid = expense(
+      'tv',
+      monthId: dec,
+      amount: 8000,
+      status: ExpenseStatus.paid,
+    ).copyWith(estimateCents: 10000);
+    final m = build(
+      house: household(start: dec),
+      expenses: [paid, expense('vet', monthId: dec, amount: 3000)],
+    );
+    expect(m.projectedCents, 13000);
+    expect(m.paidCents, 8000);
+    expect(m.savedCents, 2000, reason: 'unpaid bills do not count');
   });
 
   test(

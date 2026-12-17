@@ -27,8 +27,11 @@ class BudgetSummaryCard extends StatelessWidget {
     final total = [
       m.budgetCents,
       m.projectedCents,
+      m.paidCents,
       1,
     ].reduce((a, b) => a > b ? a : b); // bar scale; 1 avoids dividing by zero
+    final over = m.savedCents < 0;
+    final paidColor = over ? AppColors.primary : AppColors.accent;
     final carry = m.carryOverCents;
     final noBudget = onSetBudget != null;
 
@@ -40,12 +43,12 @@ class BudgetSummaryCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                noBudget ? 'Expenses this month' : 'Left to spend this month',
+                noBudget ? 'Paid this month' : 'Left to spend this month',
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
               ),
               const SizedBox(height: 4),
               Text(
-                _money(noBudget ? m.projectedCents : m.availableCents),
+                _money(noBudget ? m.paidCents : m.availableCents),
                 style: TextStyle(
                   fontSize: 32,
                   fontWeight: FontWeight.w700,
@@ -70,7 +73,7 @@ class BudgetSummaryCard extends StatelessWidget {
                       FractionallySizedBox(
                         alignment: Alignment.centerLeft,
                         widthFactor: m.paidCents / total,
-                        child: Container(color: AppColors.accent),
+                        child: Container(color: paidColor),
                       ),
                     ],
                   ),
@@ -86,6 +89,19 @@ class BudgetSummaryCard extends StatelessWidget {
                   if (!noBudget) _Legend('Budget', _money(m.budgetCents)),
                 ],
               ),
+              if (m.savedCents != 0) ...[
+                const SizedBox(height: 8),
+                Text(
+                  over
+                      ? 'Paid bills: +${_money(-m.savedCents)} over projected'
+                      : 'Paid bills: ${_money(m.savedCents)} under projected',
+                  style: TextStyle(
+                    color: paidColor,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
