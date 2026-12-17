@@ -16,9 +16,14 @@ class BudgetMonth {
 
   final int budgetCents;
 
-  /// Paid amounts plus the estimate/amount of unpaid items.
+  /// What was planned for every item: paid ones count their saved estimate,
+  /// so paying less or more than planned does not move it.
   final int projectedCents;
   final int paidCents;
+
+  /// Projected minus paid, over the paid items only: positive = paid less
+  /// than planned, negative = paid more.
+  final int savedCents;
 
   /// Σ (budget − paid) of every month from the budget start up to the month
   /// before this one.
@@ -39,6 +44,7 @@ class BudgetMonth {
     required this.budgetCents,
     required this.projectedCents,
     required this.paidCents,
+    required this.savedCents,
     required this.carryOverCents,
     required this.availableCents,
     required this.shareProjectedCents,
@@ -58,13 +64,21 @@ BudgetMonth buildBudgetMonth({
   required int memberCount,
 }) {
   final storedIds = {for (final e in expenses) e.id};
+  final estimates = {for (final t in templates) t.id: t.estimateCents};
+
+  // Monthly bills paid before the estimate was saved take it from their
+  // template.
+  Expense planned(Expense e) =>
+      e.isPaid && e.estimateCents == null && estimates[e.templateId] != null
+      ? e.copyWith(estimateCents: estimates[e.templateId])
+      : e;
 
   // Stored expenses of [month] plus virtual instances of templates without a
   // doc yet; skipped ones dropped.
   List<Expense> itemsOf(String month) {
     final items = [
       for (final e in expenses)
-        if (e.monthId == month) e,
+        if (e.monthId == month) planned(e),
       for (final t in templates)
         if (t.appliesTo(month) && !storedIds.contains(t.instanceId(month)))
           Expense.fromTemplate(t, month),
@@ -78,7 +92,10 @@ BudgetMonth buildBudgetMonth({
   final budget = household.budgetMonthlyCents ?? 0;
   final items = itemsOf(monthId);
   final paid = paidOf(items);
-  final projected = items.fold(0, (sum, e) => sum + e.amountCents);
+  final projected = items.fold(0, (sum, e) => sum + e.projectedCents);
+  final saved = items
+      .where((e) => e.isPaid)
+      .fold(0, (sum, e) => sum + e.projectedCents - e.amountCents);
 
   // Past months from the budget start; none while the budget is unset.
   var carryOver = 0;
@@ -102,6 +119,7 @@ BudgetMonth buildBudgetMonth({
     budgetCents: budget,
     projectedCents: projected,
     paidCents: paid,
+    savedCents: saved,
     carryOverCents: carryOver,
     availableCents: budget + carryOver - paid,
     shareProjectedCents: projected ~/ members,

@@ -94,8 +94,9 @@ void main() {
     // The bills and the add button are there before any budget is set.
     expect(find.byTooltip('Add expense'), findsOneWidget);
     expect(find.text('Rent'), findsOneWidget);
-    expect(find.text('Expenses this month'), findsOneWidget);
-    expect(find.text(formatMoney(9820000, 'RSD')), findsOneWidget);
+    // Paid is the headline: Rent 95.000, paid; Internet 3.200 not yet.
+    expect(find.text('Paid this month'), findsOneWidget);
+    expect(find.text(formatMoney(9500000, 'RSD')), findsWidgets);
     expect(find.text('Left to spend this month'), findsNothing);
     expect(
       find.textContaining(
@@ -130,12 +131,33 @@ void main() {
     expect(find.text('Overdue'), findsNothing);
   });
 
+  testWidgets('a paid bill shows its projected amount and the difference',
+      (tester) async {
+    await db.doc('households/$hid/expenses/rent').update({
+      'estimate_cents': 10000000,
+    });
+    await pumpPage(tester);
+
+    await tester.scrollUntilVisible(find.text('Rent'), 200);
+    expect(
+      find.text('Projected ${formatMoney(10000000, 'RSD')} · '
+          '−${formatMoney(500000, 'RSD')}'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Paid bills: ${formatMoney(500000, 'RSD')} under projected'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('editing a monthly bill for this and future months',
       (tester) async {
     await pumpPage(tester);
 
     final december = find.text('Due Dec 20, monthly');
     await tester.scrollUntilVisible(december, 200);
+    await tester.drag(find.byType(ListView), const Offset(0, -200));
+    await tester.pumpAndSettle(); // clear of the + button
     await tester.tap(december);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Edit'));

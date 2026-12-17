@@ -30,9 +30,10 @@ service cloud.firestore {
     function nullOr(v, max) { return v == null || (v is string && v.size() <= max); }
     function validExpense(d) {
       return keysOnly(d, ['month_id', 'title', 'amount_cents', 'status', 'due_date',
-                          'paid_date', 'note', 'template_id'])
+                          'paid_date', 'note', 'template_id', 'estimate_cents'])
         && monthId(d.get('month_id', null)) && str(d.get('title', null), 80)
         && cents(d.get('amount_cents', null))
+        && (d.get('estimate_cents', null) == null || cents(d.get('estimate_cents', null)))
         && d.get('status', null) in ['paid', 'unpaid', 'skipped']
         && d.get('due_date', null) is timestamp
         && (d.get('paid_date', null) == null || d.get('paid_date', null) is timestamp)

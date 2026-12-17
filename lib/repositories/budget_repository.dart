@@ -135,6 +135,8 @@ class BudgetRepository {
     'status': ExpenseStatus.paid.name,
     'amount_cents': amountCents,
     'paid_date': Timestamp.fromDate(paidDate),
+    // An unpaid amount is the projection; keep it to compare with the paid.
+    'estimate_cents': expense.projectedCents,
   }, batch);
 
   Future<void> markUnpaid(
@@ -144,6 +146,7 @@ class BudgetRepository {
   }) => _put(householdId, expense, {
     ...expense.toJson(),
     'status': ExpenseStatus.unpaid.name,
+    'amount_cents': expense.projectedCents,
     'paid_date': null,
   }, batch);
 

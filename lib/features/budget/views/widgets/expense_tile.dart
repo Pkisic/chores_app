@@ -34,6 +34,15 @@ class ExpenseTile extends StatelessWidget {
         : 'Due ${day.format(e.dueDate.toDate())}, $kind';
     // An unpaid recurring amount is the template's estimate.
     final estimate = e.isUnpaid && e.templateId != null;
+    // Paid: what was projected, and how far the payment was from it.
+    final diff = e.isPaid ? e.amountCents - e.projectedCents : 0;
+    final String? projected = e.isPaid
+        ? [
+            'Projected ${formatMoney(e.projectedCents, currency)}',
+            if (diff > 0) '+${formatMoney(diff, currency)}',
+            if (diff < 0) '−${formatMoney(-diff, currency)}',
+          ].join(' · ')
+        : null;
 
     return GlassCard(
       onTap: onTap,
@@ -62,6 +71,20 @@ class ExpenseTile extends StatelessWidget {
                         : AppColors.textSecondary,
                   ),
                 ),
+                if (projected != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    projected,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: diff > 0
+                          ? AppColors.primary
+                          : diff < 0
+                          ? AppColors.accent
+                          : AppColors.textHint,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
