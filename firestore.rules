@@ -54,8 +54,9 @@ service cloud.firestore {
       return ((id.matches('^item_.+$')
               && exactKeys(d, base.concat(['item_id', 'week_id'])) && d.source == 'item'
               && str(d.item_id, 100) && id == 'item_' + d.item_id && str(d.week_id, 20))
-          || (!id.matches('^item_.+$')
-              && exactKeys(d, base) && d.source == 'extra'))
+          || (!id.matches('^item_.+$') && d.source == 'extra'
+              && (exactKeys(d, base) || (exactKeys(d, base.concat(['item_id', 'week_id']))
+                  && str(d.item_id, 100) && str(d.week_id, 20)))))
         && str(d.person_id, 128) && isActive(hid, d.person_id)
         && d.points is int && d.points >= 1 && d.points <= 100
         && str(d.chore_id, 100) && str(d.chore_name, 200) && d.at is timestamp;
@@ -73,14 +74,12 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/households/$(hid)/rewards/$(d.reward_id)).data.cost == d.cost
         && get(/databases/$(database)/documents/households/$(hid)/rewards/$(d.reward_id)).data.title == d.title;
     }
-    // Only the target moves it on: requested -> accepted -> done, stamping the time.
+    // Only the target marks it given (done), stamping the time. 'accepted' is from
+    // the old two-step flow and can still be given.
     function validProgress() {
-      let from = resource.data.status;
       let d = request.resource.data;
-      return (from == 'requested' && d.status == 'accepted'
-              && changedOnly(['status', 'accepted_at']) && d.accepted_at is timestamp)
-        || (from == 'accepted' && d.status == 'done'
-              && changedOnly(['status', 'done_at']) && d.done_at is timestamp);
+      return resource.data.status in ['requested', 'accepted'] && d.status == 'done'
+        && changedOnly(['status', 'done_at']) && d.done_at is timestamp;
     }
     // budget fields are validated only when this write touches them.
     function validBudget() {
@@ -170,9 +169,9 @@ service cloud.firestore {
         allow read: if isMember(hid);
         allow create: if isMember(hid) && validRedemption(hid, request.resource.data);
         allow update: if isMember(hid) && resource.data['for'] == me() && validProgress();
-        // cancel (refund): while requested, or at any status once the target left.
+        // cancel (refund): until it's given, or at any status once the target left.
         allow delete: if isMember(hid) && resource.data.by == me()
-          && (resource.data.status == 'requested' || !isActive(hid, resource.data['for']));
+          && (resource.data.status != 'done' || !isActive(hid, resource.data['for']));
       }
 
       // Existing feature data: any member, full CRUD (matches product spec).

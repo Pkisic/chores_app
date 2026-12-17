@@ -300,6 +300,47 @@ void main() {
     expect(plus.style?.color, ana);
   });
 
+  testWidgets('a repeated item shows its total: item entry plus repeats', (
+    tester,
+  ) async {
+    PointEntry e(String id, PointSource source) => PointEntry(
+          id: id,
+          personId: 'ana',
+          points: 2,
+          choreId: 'c1',
+          choreName: 'Dishes',
+          source: source,
+          itemId: slot().itemId,
+          weekId: '2026-W43',
+          at: now,
+        );
+    await pumpCard(
+      tester,
+      itemView(
+        status: WeekItemStatus.done,
+        completedBy: 'ana',
+        byPerson: {'ana': 10 * 60},
+      ),
+      points: [
+        e(PointEntry.itemDocId(slot().itemId), PointSource.item),
+        e('x1', PointSource.extra),
+        PointEntry(
+          id: 'x2', // another item's repeat: not counted
+          personId: 'ana',
+          points: 9,
+          choreId: 'c1',
+          choreName: 'Dishes',
+          source: PointSource.extra,
+          itemId: 'other',
+          weekId: '2026-W43',
+          at: now,
+        ),
+      ],
+    );
+    await tester.pump();
+    expect(find.textContaining('· +4'), findsOneWidget);
+  });
+
   testWidgets('paused card with time can be completed without a timer', (
     tester,
   ) async {

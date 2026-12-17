@@ -63,6 +63,8 @@ void main() {
       hid,
       personId: 'ana',
       chore: chore.copyWith(points: 0),
+      itemId: 'i1',
+      weekId: '2026-W51',
       at: at,
     );
     expect((await points().get()).docs, isEmpty);
@@ -81,12 +83,14 @@ void main() {
     },
   );
 
-  test('addExtra, streamEntries newest first, deleteExtra', () async {
+  test('addExtra is tied to its item, streamEntries newest first', () async {
     await award('ana', chore);
     await repo.addExtra(
       hid,
       personId: 'bo',
       chore: chore,
+      itemId: 'i1',
+      weekId: '2026-W51',
       at: at.add(const Duration(hours: 1)),
     );
 
@@ -94,9 +98,8 @@ void main() {
     expect(entries.map((e) => e.source), [PointSource.extra, PointSource.item]);
     final extra = entries.first;
     expect(extra.personId, 'bo');
-    expect(extra.itemId, isNull);
-
-    await repo.deleteExtra(hid, extra.id);
-    expect((await repo.streamEntries(hid).first).single.id, 'item_i1');
+    expect(extra.itemId, 'i1');
+    expect(extra.weekId, '2026-W51');
+    expect(extra.id, isNot('item_i1'), reason: 'never overwrites the item entry');
   });
 }

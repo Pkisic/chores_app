@@ -54,26 +54,27 @@ class PointsRepository {
     required WriteBatch batch,
   }) => batch.delete(_points(householdId).doc(PointEntry.itemDocId(itemId)));
 
-  /// A repeat completion of a done item. 0-point chores write nothing.
+  /// A repeat completion of a done item, tied to it so its card can sum
+  /// them. 0-point chores write nothing.
   Future<void> addExtra(
     String householdId, {
     required String personId,
     required Chore chore,
+    required String itemId,
+    required String weekId,
     required DateTime at,
     WriteBatch? batch,
   }) async {
     if (chore.points == 0) return;
     final doc = _points(householdId).doc();
-    final data = _entry(personId, chore, at, PointSource.extra);
+    final data = _entry(personId, chore, at, PointSource.extra,
+        itemId: itemId, weekId: weekId);
     if (batch != null) {
       batch.set(doc, data);
     } else {
       await doc.set(data);
     }
   }
-
-  Future<void> deleteExtra(String householdId, String entryId) =>
-      _points(householdId).doc(entryId).delete();
 
   Map<String, dynamic> _entry(
     String personId,

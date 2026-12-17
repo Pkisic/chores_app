@@ -276,11 +276,17 @@ class ScheduleItemCard extends ConsumerWidget {
       if (view.isDone) {
         final doneColor = colors[view.completedBy] ?? AppColors.textSecondary;
         final entryId = PointEntry.itemDocId(view.slot.itemId);
-        // A record, so select compares by value and skips unrelated entries.
+        // The item entry plus its repeats. A record, so select compares by
+        // value and skips unrelated entries.
         final earned = ref.watch(
           pointEntriesProvider.select((a) {
-            final e = a.value?.where((e) => e.id == entryId).firstOrNull;
-            return e == null ? null : (e.personId, e.points);
+            final all = a.value ?? const <PointEntry>[];
+            final e = all.where((e) => e.id == entryId).firstOrNull;
+            if (e == null) return null;
+            final total = all
+                .where((x) => x.itemId == view.slot.itemId)
+                .fold(0, (sum, x) => sum + x.points);
+            return (e.personId, total);
           }),
         );
         subtitle = [

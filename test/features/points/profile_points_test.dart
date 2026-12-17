@@ -152,10 +152,10 @@ void main() {
     expect(d['title'], 'Massage');
     expect(d['status'], 'requested');
     expect(find.text('Your redemptions'), findsOneWidget);
-    expect(find.text('Requested'), findsOneWidget);
+    expect(find.textContaining('From Bo'), findsOneWidget);
   });
 
-  testWidgets('with 2+ others, Redeem asks who it is for', (tester) async {
+  testWidgets('with 2+ others, Redeem asks who gives it', (tester) async {
     await member('dee', 'Dee', 5);
     await entry('item_a', 'ana', 11);
     await reward('rw', 'Massage', 3);
@@ -163,7 +163,7 @@ void main() {
 
     await tester.tap(redeemButton());
     await tester.pumpAndSettle();
-    expect(find.text('Who is it for?'), findsOneWidget);
+    expect(find.text('Who gives it?'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Cy'), findsNothing);
     await tester.tap(find.widgetWithText(ListTile, 'Dee'));
     await tester.pumpAndSettle();
@@ -193,36 +193,41 @@ void main() {
     expect(find.text('This reward just changed, try again'), findsOneWidget);
   });
 
-  testWidgets('the target sees Accept, then Mark done', (tester) async {
+  testWidgets('the giver taps Given and it leaves To give', (tester) async {
     await redemption('r1', 'bo', 'ana', 5);
     await pumpProfile(tester);
 
-    expect(find.text('For you'), findsOneWidget);
-    await tester.tap(find.text('Accept'));
-    await tester.pumpAndSettle();
-    expect((await col('redemptions').doc('r1').get()).data()!['status'],
-        'accepted');
-
-    await tester.tap(find.text('Mark done'));
+    expect(find.text('To give'), findsOneWidget);
+    expect(find.textContaining('For Bo'), findsOneWidget);
+    await tester.tap(find.text('Given'));
     await tester.pumpAndSettle();
     expect((await col('redemptions').doc('r1').get()).data()!['status'],
         'done');
-    expect(find.text('For you'), findsNothing, reason: 'nothing open');
+    expect(find.text('To give'), findsNothing, reason: 'nothing open');
   });
 
-  testWidgets('Cancel only while requested, or when the target left',
-      (tester) async {
+  testWidgets('an old accepted one can still be given', (tester) async {
+    await redemption('r1', 'bo', 'ana', 5, status: RedemptionStatus.accepted);
+    await pumpProfile(tester);
+
+    await tester.tap(find.text('Given'));
+    await tester.pumpAndSettle();
+    expect((await col('redemptions').doc('r1').get()).data()!['status'],
+        'done');
+  });
+
+  testWidgets('Your redemptions lists open ones with Cancel; given ones '
+      'move to history', (tester) async {
     await redemption('r1', 'ana', 'bo', 2, title: 'Film', minute: 3);
     await redemption('r2', 'ana', 'bo', 2,
         title: 'Dinner', status: RedemptionStatus.accepted, minute: 2);
-    await redemption('r3', 'ana', 'cy', 2,
+    await redemption('r3', 'ana', 'bo', 4,
         title: 'Walk', status: RedemptionStatus.done, minute: 1);
     await pumpProfile(tester);
 
-    expect(find.text('Requested'), findsOneWidget);
-    expect(find.text('Accepted'), findsOneWidget);
-    expect(find.text('Done'), findsOneWidget);
-    expect(find.text('Cancel'), findsNWidgets(2), reason: 'Film and Walk');
+    expect(find.text('Cancel'), findsNWidgets(2), reason: 'Film and Dinner');
+    expect(find.text('Walk (from Bo)'), findsOneWidget);
+    expect(find.text('−4'), findsOneWidget);
 
     await tester.tap(find.text('Cancel').first); // Film, newest
     await tester.pumpAndSettle();
@@ -230,7 +235,7 @@ void main() {
     expect(find.text('Film'), findsNothing);
   });
 
-  testWidgets('history deletes only my own extras, after a confirm',
+  testWidgets('history lists everyone, newest first, with no delete',
       (tester) async {
     await entry('e1', 'ana', 2, source: PointSource.extra, chore: 'Laundry');
     await entry('item_a', 'ana', 3, chore: 'Dishes', day: 15);
@@ -242,14 +247,7 @@ void main() {
     expect(find.text('+3'), findsOneWidget);
     expect(find.text('Dec 15'), findsOneWidget);
     expect(find.text('Trash'), findsOneWidget);
-    expect(find.byTooltip('Delete entry'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Delete entry'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
-    await tester.pumpAndSettle();
-    expect((await col('points').doc('e1').get()).exists, isFalse);
-    expect((await col('points').doc('item_a').get()).exists, isTrue);
+    expect(find.byTooltip('Delete entry'), findsNothing);
   });
 
   testWidgets('add, then delete a reward', (tester) async {

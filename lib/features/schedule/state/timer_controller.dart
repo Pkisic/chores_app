@@ -185,7 +185,12 @@ class TimerController {
     if (again) {
       if (!chore.repeatable) return;
       await _ref.read(pointsRepoProvider).addExtra(hid,
-          personId: personId, chore: chore, at: now, batch: batch);
+          personId: personId,
+          chore: chore,
+          itemId: slot.itemId,
+          weekId: slot.weekId,
+          at: now,
+          batch: batch);
       return;
     }
     _ref.read(pointsRepoProvider).awardItem(hid,

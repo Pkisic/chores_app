@@ -205,6 +205,7 @@ void main() {
     final extra = all.singleWhere((e) => e.source == PointSource.extra);
     expect(extra.personId, 'ana');
     expect(extra.points, 3);
+    expect(extra.itemId, s.itemId, reason: 'tied to its card');
     // Both runs are sessions, so both show in History.
     final logs = await db.collection('households/$hid/time_logs').get();
     expect(logs.docs, hasLength(2));

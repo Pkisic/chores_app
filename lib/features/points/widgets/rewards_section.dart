@@ -135,7 +135,7 @@ class RewardsSection extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const ListTile(
-                      title: Text('Who is it for?', style: sectionTitleStyle)),
+                      title: Text('Who gives it?', style: sectionTitleStyle)),
                   for (final m in others)
                     ListTile(
                       leading: CircleAvatar(

@@ -65,12 +65,7 @@ class RewardRepository {
     ).toJson(),
   );
 
-  Future<void> accept(String householdId, String id, DateTime at) =>
-      _redemptions(householdId).doc(id).update({
-        'status': RedemptionStatus.accepted.name,
-        'accepted_at': Timestamp.fromDate(at),
-      });
-
+  /// The target gave it: the redemption is done.
   Future<void> markDone(String householdId, String id, DateTime at) =>
       _redemptions(householdId).doc(id).update({
         'status': RedemptionStatus.done.name,
