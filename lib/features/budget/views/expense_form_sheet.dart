@@ -119,6 +119,7 @@ class _ExpenseFormSheetState extends ConsumerState<ExpenseFormSheet> {
         paidDate: e?.paidDate,
         note: note,
         templateId: templateId,
+        estimateCents: e?.estimateCents,
       );
       if (_recurring) {
         // An edited one-off that now repeats every month.

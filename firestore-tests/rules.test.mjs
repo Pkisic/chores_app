@@ -118,6 +118,9 @@ await t('bad budget_start_month denied', assertFails(updateDoc(doc(B,'households
 await t('member cannot add an unknown field to the household', assertFails(updateDoc(doc(B,'households','h1'),{junk:'x'})));
 await t('too large budget denied', assertFails(updateDoc(doc(B,'households','h1'),{budget_monthly_cents:100000001})));
 await t('expense with extra key denied', assertFails(setDoc(ex(B,'e5'), exp({extra:1}))));
+await t('paid expense keeps its estimate', assertSucceeds(setDoc(ex(B,'e6'), exp({status:'paid', paid_date:now, estimate_cents:5000}))));
+await t('negative estimate denied', assertFails(setDoc(ex(B,'e7'), exp({estimate_cents:-1}))));
+await t('text estimate denied', assertFails(setDoc(ex(B,'e8'), exp({estimate_cents:'5000'}))));
 await t('template bad end_month denied', assertFails(setDoc(tp(B,'t3'), tpl({end_month:'2026-00'}))));
 await t('budget update still cannot change invite_code', assertFails(updateDoc(doc(B,'households','h1'),{budget_monthly_cents:5, invite_code:'BBBBBB'})));
 // ── points and rewards ──

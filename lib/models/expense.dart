@@ -21,6 +21,10 @@ class Expense {
   final String? note;
   final String? templateId;
 
+  /// The projected amount, saved when the bill is paid so it can be compared
+  /// with what was paid. Null on unpaid bills and on bills paid before it.
+  final int? estimateCents;
+
   const Expense({
     required this.id,
     required this.monthId,
@@ -31,6 +35,7 @@ class Expense {
     this.paidDate,
     this.note,
     this.templateId,
+    this.estimateCents,
   });
 
   /// The virtual (not yet stored) instance of [template] in [monthId].
@@ -56,8 +61,22 @@ class Expense {
       paidDate: json['paid_date'] as Timestamp?,
       note: json['note'] as String?,
       templateId: json['template_id'] as String?,
+      estimateCents: json['estimate_cents'] as int?,
     );
   }
+
+  Expense copyWith({int? estimateCents}) => Expense(
+        id: id,
+        monthId: monthId,
+        title: title,
+        amountCents: amountCents,
+        status: status,
+        dueDate: dueDate,
+        paidDate: paidDate,
+        note: note,
+        templateId: templateId,
+        estimateCents: estimateCents ?? this.estimateCents,
+      );
 
   Map<String, dynamic> toJson() => {
         'month_id': monthId,
@@ -68,7 +87,13 @@ class Expense {
         'paid_date': paidDate,
         'note': note,
         'template_id': templateId,
+        if (estimateCents != null) 'estimate_cents': estimateCents,
       };
+
+  /// What was planned for this bill: the saved estimate once paid, otherwise
+  /// its amount.
+  int get projectedCents =>
+      isPaid ? (estimateCents ?? amountCents) : amountCents;
 
   bool get isPaid => status == ExpenseStatus.paid;
   bool get isUnpaid => status == ExpenseStatus.unpaid;

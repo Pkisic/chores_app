@@ -93,11 +93,18 @@ void main() {
     var e = (await repo.streamExpenses(hid).first).single;
     expect(e.status, ExpenseStatus.paid);
     expect(e.amountCents, 51000);
+    expect(e.estimateCents, 50000, reason: 'the projected amount is kept');
     expect(e.paidDate!.toDate(), day);
+
+    // Paying again with another amount keeps the first projection.
+    await repo.markPaid(hid, e, amountCents: 49000, paidDate: day);
+    e = (await repo.streamExpenses(hid).first).single;
+    expect(e.estimateCents, 50000);
 
     await repo.markUnpaid(hid, e);
     e = (await repo.streamExpenses(hid).first).single;
     expect(e.status, ExpenseStatus.unpaid);
+    expect(e.amountCents, 50000, reason: 'back to the projected amount');
     expect(e.paidDate, isNull);
   });
 
