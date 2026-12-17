@@ -29,7 +29,7 @@ void main() {
     expect(await repo.streamRewards(hid).first, isEmpty);
   });
 
-  test('redeem, accept, markDone set the right fields', () async {
+  test('redeem, then markDone (given) set the right fields', () async {
     const reward = Reward(id: 'r1', title: 'Massage', cost: 20);
     await repo.redeem(hid, reward: reward, by: 'ana', forId: 'bo', at: at);
 
@@ -43,18 +43,11 @@ void main() {
     expect(x.createdAt, at);
     expect(x.acceptedAt, isNull);
 
-    final later = at.add(const Duration(hours: 1));
-    await repo.accept(hid, x.id, later);
-    x = (await repo.streamRedemptions(hid).first).single;
-    expect(x.status, RedemptionStatus.accepted);
-    expect(x.acceptedAt, later);
-    expect(x.doneAt, isNull);
-
-    final done = later.add(const Duration(hours: 1));
+    final done = at.add(const Duration(hours: 1));
     await repo.markDone(hid, x.id, done);
     x = (await repo.streamRedemptions(hid).first).single;
     expect(x.status, RedemptionStatus.done);
-    expect(x.acceptedAt, later);
+    expect(x.acceptedAt, isNull);
     expect(x.doneAt, done);
   });
 
