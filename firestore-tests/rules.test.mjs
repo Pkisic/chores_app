@@ -154,7 +154,9 @@ await t('Add time on a done repeatable item credits the partner in one batch', a
   b.set(wi, {...slotKeys, status:'done', completed_at:now, completed_by:'bob'}, {merge:true});
   b.set(doc(pts(A)), extra({person_id:'bob'}));
   await b.commit(); })()));
-await t('extra with item keys denied', assertFails(setDoc(pt(B,'ex2'), extra({item_id:'i1'}))));
+await t('extra with only item_id denied', assertFails(setDoc(pt(B,'ex2'), extra({item_id:'i1'}))));
+await t('extra tied to its item allowed', assertSucceeds(setDoc(pt(B,'ex5'), extra({item_id:'i1', week_id:'2026-W51'}))));
+await t('extra with a numeric item_id denied', assertFails(setDoc(pt(B,'ex6'), extra({item_id:1, week_id:'2026-W51'}))));
 await t('extra under an item_ id denied', assertFails(setDoc(pt(B,'item_i9'), extra())));
 await t('extra cannot be updated', assertFails(setDoc(pt(B,'ex1'), extra({points:9}))));
 await t('deleting a partner extra denied', assertFails(deleteDoc(pt(A,'ex1'))));
@@ -181,22 +183,25 @@ await t('redeem for yourself denied', assertFails(setDoc(rd(B,'x2'), red({for:'b
 await t('redeem for a non-member denied', assertFails(setDoc(rd(B,'x2'), red({for:'eve'}))));
 await t('redeem already accepted denied', assertFails(setDoc(rd(B,'x2'), red({status:'accepted'}))));
 await t('redeem with accepted_at denied', assertFails(setDoc(rd(B,'x2'), red({accepted_at:now}))));
-await t('accept by the redeemer denied', assertFails(updateDoc(rd(B,'x1'), {status:'accepted', accepted_at:now})));
-await t('jump to done denied', assertFails(updateDoc(rd(A,'x1'), {status:'done', done_at:now})));
-await t('accept that changes the cost denied', assertFails(updateDoc(rd(A,'x1'), {status:'accepted', accepted_at:now, cost:1})));
-await t('accept without accepted_at denied', assertFails(updateDoc(rd(A,'x1'), {status:'accepted'})));
+await t('accept (old two-step flow) denied', assertFails(updateDoc(rd(A,'x1'), {status:'accepted', accepted_at:now})));
+await t('given that changes the cost denied', assertFails(updateDoc(rd(A,'x1'), {status:'done', done_at:now, cost:1})));
+await t('given without done_at denied', assertFails(updateDoc(rd(A,'x1'), {status:'done'})));
 await t('target cannot cancel', assertFails(deleteDoc(rd(A,'x1'))));
-await t('accept by the target allowed', assertSucceeds(updateDoc(rd(A,'x1'), {status:'accepted', accepted_at:now})));
-await t('cancel after accepted denied', assertFails(deleteDoc(rd(B,'x1'))));
-await t('mark done by the redeemer denied', assertFails(updateDoc(rd(B,'x1'), {status:'done', done_at:now})));
-await t('mark done by the target allowed', assertSucceeds(updateDoc(rd(A,'x1'), {status:'done', done_at:now})));
+await t('given by the redeemer denied', assertFails(updateDoc(rd(B,'x1'), {status:'done', done_at:now})));
+await t('given by the target allowed', assertSucceeds(updateDoc(rd(A,'x1'), {status:'done', done_at:now})));
+await t('cancel after given denied', assertFails(deleteDoc(rd(B,'x1'))));
 await t('done cannot go back', assertFails(updateDoc(rd(A,'x1'), {status:'requested'})));
 await t('redeemer cancels while requested', assertSucceeds((async()=>{ await setDoc(rd(B,'x3'), red()); await deleteDoc(rd(B,'x3')); })()));
-// eve joins h1, gets an accepted redemption, then leaves
+// an old accepted one: still given by the target, still cancelled by the redeemer
+await t('old accepted one seeded', assertSucceeds(env.withSecurityRulesDisabled(c => setDoc(rd(c.firestore(),'x5'), red({status:'accepted', accepted_at:now})))));
+await t('old accepted one can be given', assertSucceeds(updateDoc(rd(A,'x5'), {status:'done', done_at:now})));
+await t('old accepted one seeded again', assertSucceeds(env.withSecurityRulesDisabled(c => setDoc(rd(c.firestore(),'x6'), red({status:'accepted', accepted_at:now})))));
+await t('old accepted one can be cancelled', assertSucceeds(deleteDoc(rd(B,'x6'))));
+// eve joins h1, gives a redemption, then leaves
 await t('eve joins h1', assertSucceeds(setDoc(doc(E,'households','h1','members','eve'),{display_name:'E',joined_at:now,invite_code:'ABCDEF'})));
-await t('redeem for eve, eve accepts', assertSucceeds((async()=>{ await setDoc(rd(B,'x4'), red({for:'eve'})); await updateDoc(rd(E,'x4'),{status:'accepted', accepted_at:now}); })()));
+await t('redeem for eve, eve gives it', assertSucceeds((async()=>{ await setDoc(rd(B,'x4'), red({for:'eve'})); await updateDoc(rd(E,'x4'),{status:'done', done_at:now}); })()));
 await t('eve leaves', assertSucceeds(updateDoc(doc(E,'households','h1','members','eve'),{left_at:now})));
-await t('cancel after accepted allowed once the target left', assertSucceeds(deleteDoc(rd(B,'x4'))));
+await t('cancel after given allowed once the target left', assertSucceeds(deleteDoc(rd(B,'x4'))));
 await t('left member cannot create a point entry', assertFails(setDoc(pt(E,'ex9'), extra({person_id:'eve'}))));
 await t('left member cannot create an item entry', assertFails(setDoc(pt(E,'item_i1'), item())));
 await t('left member cannot create a reward', assertFails(setDoc(rw(E,'r9'), {title:'x', cost:1})));
